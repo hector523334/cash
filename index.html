@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>資產總覽</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0d12;
+            --surface: #12151c;
+            --surface-2: #171b24;
+            --surface-3: #1d2230;
+            --border: #232838;
+            --border-soft: #1b2030;
+            --text: #e7e9ee;
+            --text-dim: #8b92a5;
+            --text-faint: #5a6174;
+            --accent: #818cf8;
+            --accent-strong: #6366f1;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --blue: #60a5fa;
+            --pink: #f472b6;
+            --red: #f87171;
+            --c-crypto: #818cf8;
+            --c-bank: #34d399;
+            --c-stock: #fbbf24;
+            --radius: 16px;
+            --mono: 'JetBrains Mono', ui-monospace, monospace;
+            --sans: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: var(--sans); background: var(--bg); color: var(--text);
+            background-image:
+                radial-gradient(900px 500px at 10% -10%, rgba(99,102,241,.18), transparent 60%),
+                radial-gradient(700px 400px at 100% 0%, rgba(16,185,129,.12), transparent 60%);
+            background-attachment: fixed; min-height: 100vh; padding: 32px 24px 48px;
+            -webkit-font-smoothing: antialiased;
+        }
+        .wrap { max-width: 1600px; margin: 0 auto; }
+
+        /* Header */
+        header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+        .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--accent); text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+        .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+        .live-dot.loading { background: var(--amber); }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.5); } 70% { box-shadow: 0 0 0 8px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+        h1 { font-size: 28px; font-weight: 900; letter-spacing: -.01em; }
+        .subtitle { color: var(--text-dim); font-size: 13px; margin-top: 4px; }
+        .subtitle span { font-family: var(--mono); color: var(--text); }
+        .actions { display: flex; gap: 10px; }
+        .btn { font-family: var(--sans); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); transition: all .18s ease; }
+        .btn:hover { background: var(--surface-3); border-color: #2f3650; transform: translateY(-1px); }
+        .btn svg { width: 15px; height: 15px; }
+        .btn-primary { background: linear-gradient(135deg, var(--accent-strong), #8b5cf6); border-color: transparent; color: #fff; box-shadow: 0 6px 20px -6px rgba(99,102,241,.6); }
+        .btn-primary:hover { background: linear-gradient(135deg, #5558e8, #7c4ff0); border-color: transparent; }
+        .btn-sm { padding: 7px 12px; font-size: 12px; }
+        .btn.spinning svg { animation: spin .9s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Cards */
+        .grid { display: grid; gap: 14px; margin-bottom: 14px; }
+        .grid-overview { grid-template-columns: 1.6fr 1fr 1fr 1fr; }
+        .grid-3 { grid-template-columns: repeat(3, 1fr); }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; position: relative; overflow: hidden; }
+        .card-label { font-size: 11px; color: var(--text-dim); letter-spacing: .08em; text-transform: uppercase; font-weight: 500; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+        .card-value { font-family: var(--mono); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+        .card-sub { font-family: var(--mono); font-size: 12px; color: var(--text-dim); margin-top: 6px; }
+        .card-hero { background: radial-gradient(400px 200px at 100% 0%, rgba(139,92,246,.35), transparent 70%), linear-gradient(135deg, #1e1b4b 0%, #151831 100%); border-color: #2e2a6b; }
+        .card-hero .card-label { color: #a5b4fc; }
+        .card-hero .card-value { font-size: 34px; }
+        .currency { font-size: 15px; color: var(--text-dim); margin-right: 6px; font-weight: 500; }
+        .card-hero .currency { color: #a5b4fc; }
+        .card-hero .card-sub { color: #c7d2fe; opacity: .75; }
+        .cat-bar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.08); margin-top: 16px; gap: 2px; }
+        .cat-bar div { height: 100%; transition: width .5s ease; }
+        .dot { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+        .pct-pill { font-family: var(--mono); font-size: 11px; color: var(--text-dim); background: var(--surface-3); padding: 2px 8px; border-radius: 99px; margin-left: auto; }
+        .green { color: var(--green); }
+
+        .ratio-row { display: flex; align-items: center; gap: 16px; }
+        .ring { width: 58px; height: 58px; flex-shrink: 0; transform: rotate(-90deg); }
+        .ring circle { fill: none; stroke-width: 6; }
+        .ring .track { stroke: var(--surface-3); }
+        .ring .fill { stroke: var(--green); stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+
+        /* Tabs bar */
+        .tabbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 26px 0 14px; }
+        .tabs { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 2px; }
+        .tab { font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--text-dim); background: transparent; border: none; padding: 9px 18px; border-radius: 9px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all .15s; }
+        .tab:hover { color: var(--text); }
+        .tab.active { background: var(--surface-3); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+        .rates { display: flex; gap: 10px; }
+        .rate { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px; }
+        .rate label { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+        .rate input { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--text); background: transparent; border: none; border-bottom: 1px dashed var(--text-faint); width: 72px; outline: none; }
+        .rate input:focus { border-bottom-color: var(--accent); }
+
+        .panel { display: none; }
+        .panel.active { display: block; animation: fade .25s ease; }
+        @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+        /* Allocation */
+        .alloc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+        .alloc-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--surface-3); gap: 2px; }
+        .alloc-bar div { height: 100%; transition: width .5s ease; min-width: 3px; }
+        .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+        .legend-item .sym { font-family: var(--mono); font-weight: 500; }
+        .legend-item .pct { font-family: var(--mono); color: var(--text-dim); }
+        .empty-note { color: var(--text-faint); font-size: 12px; }
+
+        /* Tables */
+        .table-card { padding: 0; }
+        .table-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+        .table-title { font-size: 15px; font-weight: 700; }
+        .hint { font-size: 12px; color: var(--text-faint); }
+        .toggle { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); cursor: pointer; user-select: none; }
+        .toggle input { accent-color: var(--accent-strong); width: 14px; height: 14px; cursor: pointer; }
+        .table-container { overflow: auto; max-height: 72vh; }
+        table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+        th, td { padding: 0 10px; height: 42px; text-align: right; white-space: nowrap; font-family: var(--mono); min-width: 96px; border-bottom: 1px solid var(--border-soft); }
+        thead th { position: sticky; top: 0; z-index: 20; background: var(--surface-2); color: var(--text-dim); font-weight: 500; font-size: 11px; letter-spacing: .04em; border-bottom: 1px solid var(--border); }
+        thead th .tag { display: inline-block; font-size: 9px; padding: 1px 5px; border-radius: 4px; background: rgba(52,211,153,.12); color: var(--green); margin-left: 5px; vertical-align: 1px; }
+        .row-label { position: sticky; left: 0; z-index: 10; text-align: left; background: var(--surface); font-family: var(--sans); font-weight: 500; min-width: 140px; color: var(--text); border-right: 1px solid var(--border); }
+        thead .row-label { z-index: 30; background: var(--surface-2); color: var(--text-faint); }
+        tbody tr:hover td { background: rgba(129,140,248,.05); }
+        tbody tr:hover .row-label { background: #161a26; }
+        tbody td { padding: 0 4px; }
+        tbody td.pad { padding: 0 10px; }
+        td.left, th.left { text-align: left; }
+
+        input.cell { width: 100%; height: 30px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text); text-align: right; font-family: var(--mono); font-size: 12px; padding: 0 8px; outline: none; transition: all .15s ease; -moz-appearance: textfield; }
+        input.cell.left { text-align: left; }
+        input.cell::-webkit-outer-spin-button, input.cell::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input.cell::placeholder { color: #333a4d; }
+        input.cell:hover { border-color: var(--border); }
+        input.cell:focus { border-color: var(--accent-strong); background: var(--surface-3); box-shadow: 0 0 0 3px rgba(99,102,241,.18); }
+        input.cell.has-value { color: #fff; font-weight: 500; }
+        select.cell { font-family: var(--sans); font-size: 12px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; height: 30px; padding: 0 8px; outline: none; cursor: pointer; }
+        select.cell:focus { border-color: var(--accent-strong); }
+
+        tfoot td { background: #10131a; color: var(--text-dim); }
+        tfoot tr:first-child td { border-top: 1px solid var(--border); }
+        tfoot .row-label { background: #10131a; color: var(--text-dim); font-size: 12px; }
+        tfoot tr:last-child td { border-bottom: none; }
+        .f-price { color: var(--text-dim); }
+        .f-qty { color: var(--text); font-weight: 500; }
+        .f-usd { color: var(--blue); }
+        .f-twd { color: var(--green); font-weight: 700; }
+        .f-pct { color: var(--accent); }
+        .zero { color: var(--text-faint) !important; font-weight: 400 !important; }
+        .price-editable { cursor: pointer; border-bottom: 1px dotted var(--text-faint); padding-bottom: 1px; transition: color .15s; }
+        .price-editable:hover { color: var(--accent); border-bottom-color: var(--accent); }
+        .pct-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+        .pct-bar { width: 56px; height: 3px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+        .pct-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+        .col-hidden { display: none; }
+
+        .name-cell { font-family: var(--sans); text-align: left; color: var(--text); min-width: 130px; }
+        .src { display: inline-block; font-family: var(--mono); font-size: 9px; padding: 1px 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-dim); margin-left: 6px; vertical-align: 1px; }
+        .src.manual { background: rgba(251,191,36,.12); color: var(--amber); }
+        .del-btn { background: transparent; border: none; color: var(--text-faint); cursor: pointer; font-size: 16px; width: 28px; height: 28px; border-radius: 7px; transition: all .15s; }
+        .del-btn:hover { background: rgba(248,113,113,.12); color: var(--red); }
+        .empty-row td { text-align: center !important; color: var(--text-faint); font-family: var(--sans); height: 56px; font-size: 12px; }
+        .src.err { background: rgba(248,113,113,.12); color: var(--red); }
+        .group-row td { background: var(--surface-2) !important; height: 46px; padding: 0 10px !important; border-top: 1px solid var(--border); }
+        .group-row .row-label { font-weight: 700; font-size: 13px; }
+        .group-row .g-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
+        .add-btn { font-family: var(--sans); font-size: 12px; color: var(--text); background: var(--surface-3); border: 1px solid var(--border); border-radius: 7px; height: 28px; padding: 0 10px; cursor: pointer; transition: all .15s; white-space: nowrap; }
+        .add-btn:hover { border-color: var(--accent-strong); color: #fff; }
+        .grid-stock { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+        @media (max-width: 720px) { .grid-stock { grid-template-columns: 1fr; } }
+        .ex-del { background: transparent; border: none; color: var(--text-faint); cursor: pointer; font-size: 15px; width: 24px; height: 24px; border-radius: 6px; margin-left: 4px; display: inline-grid; place-items: center; transition: all .15s; }
+        .ex-del:hover { background: rgba(248,113,113,.12); color: var(--red); }
+
+        .key-input { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); }
+        .key-input input { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 7px; height: 30px; padding: 0 10px; width: 200px; outline: none; }
+        .key-input input:focus { border-color: var(--accent-strong); }
+
+        /* Crypto views */
+        .head-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; }
+        .seg button { font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--text-dim); background: transparent; border: none; padding: 6px 12px; border-radius: 7px; cursor: pointer; transition: all .15s; }
+        .seg button:hover { color: var(--text); }
+        .seg button.active { background: var(--surface-3); color: var(--text); }
+        .cview { display: none; }
+        .cview.active { display: block; }
+
+        .coin-list-head, .coin-main { display: grid; grid-template-columns: minmax(170px, 1.3fr) 110px minmax(200px, 2fr) 150px 110px 20px; align-items: center; gap: 18px; padding: 0 22px; }
+        .coin-list-head { height: 38px; font-family: var(--mono); font-size: 11px; color: var(--text-faint); letter-spacing: .04em; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+        .coin-list-head > :nth-child(n+2):not(:nth-child(3)) { text-align: right; }
+        .coin-row { border-bottom: 1px solid var(--border-soft); }
+        .coin-main { min-height: 66px; cursor: pointer; transition: background .15s; }
+        .coin-main:hover { background: rgba(129,140,248,.04); }
+        .coin-row.open .coin-main { background: rgba(129,140,248,.06); }
+        .coin-row.dim .coin-main { min-height: 52px; opacity: .55; }
+        .coin-row.dim .coin-main:hover { opacity: .9; }
+        .coin-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .coin-icon { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); }
+        .coin-row.dim .coin-icon { width: 28px; height: 28px; font-size: 11px; }
+        .coin-sym { font-family: var(--mono); font-weight: 700; font-size: 14px; display: flex; align-items: center; }
+        .coin-sym .tag { font-size: 9px; padding: 1px 5px; border-radius: 4px; background: rgba(52,211,153,.12); color: var(--green); margin-left: 6px; font-weight: 500; }
+        .coin-sub { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .coin-price { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+        .dist-bar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: var(--surface-3); gap: 2px; }
+        .dist-bar div { height: 100%; }
+        .dist-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 7px; font-size: 11px; color: var(--text-dim); }
+        .dist-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+        .dist-legend i { width: 6px; height: 6px; border-radius: 2px; display: inline-block; }
+        .dist-legend b { font-family: var(--mono); font-weight: 500; color: var(--text-faint); }
+        .coin-val { text-align: right; font-family: var(--mono); }
+        .v-twd { font-size: 14px; font-weight: 700; color: var(--text); }
+        .v-usd { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+        .coin-pct { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--accent); }
+        .coin-pct .pct-wrap { width: 100%; }
+        .coin-pct .pct-bar { width: 100%; max-width: 90px; }
+        .chev { width: 16px; height: 16px; color: var(--text-faint); transition: transform .2s; }
+        .coin-row.open .chev { transform: rotate(180deg); color: var(--accent); }
+        .coin-edit { display: none; padding: 6px 22px 18px 68px; background: rgba(129,140,248,.06); }
+        .coin-row.open .coin-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+        .ex-field { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--text-dim); }
+        .ex-field span { display: flex; align-items: center; gap: 6px; }
+        .ex-field i { width: 7px; height: 7px; border-radius: 2px; }
+        .ex-field input.cell { background: var(--surface); border-color: var(--border); text-align: left; height: 34px; }
+        .unheld-toggle { width: 100%; text-align: left; font-family: var(--sans); font-size: 12px; color: var(--text-dim); background: transparent; border: none; padding: 14px 22px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .unheld-toggle:hover { color: var(--text); }
+        .unheld-toggle svg { width: 14px; height: 14px; transition: transform .2s; }
+        .unheld-toggle.open svg { transform: rotate(90deg); }
+        .coin-empty { padding: 36px 22px; text-align: center; color: var(--text-faint); font-size: 13px; }
+
+        .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; padding: 18px 22px 22px; }
+        .ex-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 18px; position: relative; overflow: hidden; }
+        .ex-card::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 2px; background: var(--c); opacity: .8; }
+        .ex-card.dim { opacity: .45; }
+        .ex-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin-bottom: 12px; }
+        .ex-head i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
+        .ex-card .card-value { font-size: 22px; }
+        .ex-list { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .ex-item { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; font-size: 12px; }
+        .ex-item .coin-icon { width: 22px; height: 22px; font-size: 9px; }
+        .ex-item .nm { font-family: var(--mono); font-weight: 500; }
+        .ex-item .nm small { display: block; color: var(--text-faint); font-weight: 400; font-size: 10px; margin-top: 1px; }
+        .ex-item .vl { font-family: var(--mono); text-align: right; }
+        .ex-item .vl small { display: block; color: var(--text-faint); font-size: 10px; margin-top: 1px; }
+
+        @media (max-width: 900px) {
+            .coin-list-head { display: none; }
+            .coin-main { grid-template-columns: 1fr auto 16px; gap: 12px; padding: 12px 16px; }
+            .coin-price, .coin-pct { display: none; }
+            .coin-dist { grid-column: 1 / -1; grid-row: 2; }
+            .coin-edit { padding: 6px 16px 16px; }
+        }
+
+        .coin-icon img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+        .coin-tools { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 6px; }
+        .link-danger { margin-left: auto; font-family: var(--sans); font-size: 12px; color: var(--text-faint); background: transparent; border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; cursor: pointer; transition: all .15s; }
+        .link-danger:hover { color: var(--red); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+        .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 22px; }
+        .list-foot .unheld-toggle { width: auto; }
+
+        .modal-bg { position: fixed; inset: 0; background: rgba(5,6,10,.7); backdrop-filter: blur(6px); display: none; align-items: flex-start; justify-content: center; padding: 10vh 16px 16px; z-index: 100; }
+        .modal-bg.show { display: flex; animation: fade .2s ease; }
+        .modal { width: 100%; max-width: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.6); overflow: hidden; }
+        .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 0; }
+        .modal-head h3 { font-size: 16px; font-weight: 700; }
+        .modal-close { background: transparent; border: none; color: var(--text-faint); font-size: 20px; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; }
+        .modal-close:hover { background: var(--surface-3); color: var(--text); }
+        .modal-body { padding: 16px 20px 20px; }
+        .search-box { position: relative; }
+        .search-box svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--text-faint); }
+        .m-input { width: 100%; font-family: var(--sans); font-size: 14px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; height: 42px; padding: 0 12px; outline: none; transition: border-color .15s; }
+        .search-box .m-input { padding-left: 36px; }
+        .m-input:focus { border-color: var(--accent-strong); box-shadow: 0 0 0 3px rgba(99,102,241,.18); }
+        .results { margin-top: 10px; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+        .result { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; cursor: pointer; background: transparent; border: none; color: var(--text); text-align: left; font-family: var(--sans); width: 100%; }
+        .result:hover { background: var(--surface-3); }
+        .result:disabled { opacity: .4; cursor: default; background: transparent; }
+        .result .coin-icon { width: 28px; height: 28px; font-size: 11px; }
+        .result .r-name { font-size: 13px; font-weight: 500; }
+        .result .r-sym { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+        .result .r-rank { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
+        .results .note { padding: 14px 10px; font-size: 12px; color: var(--text-faint); text-align: center; }
+        .divider { display: flex; align-items: center; gap: 12px; color: var(--text-faint); font-size: 11px; margin: 18px 0 14px; }
+        .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+        .manual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .manual-grid label { font-size: 11px; color: var(--text-dim); display: flex; flex-direction: column; gap: 5px; }
+        .manual-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+        .restore-link { display: block; margin-top: 16px; font-size: 12px; color: var(--text-faint); background: none; border: none; cursor: pointer; font-family: var(--sans); text-decoration: underline dotted; }
+        .restore-link:hover { color: var(--text); }
+
+        .split-legend { display: flex; gap: 16px; margin-top: 12px; font-family: var(--mono); font-size: 11px; color: var(--text-dim); flex-wrap: wrap; }
+        .split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .key-panel { display: none; padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--surface-2); align-items: center; gap: 14px; flex-wrap: wrap; }
+        .key-panel.show { display: flex; }
+        .stock-edit { display: none; padding: 6px 22px 18px 68px; background: rgba(129,140,248,.06); gap: 10px; }
+        .coin-row.open .stock-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+        .stock-edit .ex-field input.cell, .stock-edit .ex-field select.cell { background: var(--surface); border-color: var(--border); height: 34px; width: 100%; }
+        .stock-edit .ex-field input.cell.left { text-align: left; }
+        .dist-legend small { font-family: var(--mono); color: var(--text-dim); margin-left: 2px; }
+        .twd-split { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+        .twd-split span { display: inline-flex; align-items: center; gap: 5px; }
+        .twd-split i { width: 6px; height: 6px; border-radius: 2px; display: inline-block; }
+        @media (max-width: 900px) { .stock-edit { padding: 6px 16px 16px; } }
+
+        .toast { position: fixed; bottom: 28px; left: 50%; transform: translate(-50%, 20px); background: var(--surface-3); border: 1px solid var(--border); color: var(--text); padding: 12px 20px; border-radius: 12px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .25s ease; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        @media (max-width: 1100px) { .grid-overview { grid-template-columns: 1fr 1fr 1fr; } .grid-overview .card-hero { grid-column: 1 / -1; } }
+        @media (max-width: 720px) {
+            body { padding: 20px 16px 40px; }
+            .grid-overview, .grid-3 { grid-template-columns: 1fr; }
+            h1 { font-size: 22px; }
+            .card-hero .card-value { font-size: 28px; }
+            .actions { width: 100%; } .actions .btn { flex: 1; justify-content: center; }
+            .tabs { width: 100%; } .tab { flex: 1; justify-content: center; padding: 9px 8px; }
+            .rates { width: 100%; } .rate { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+    <header>
+        <div>
+            <div class="eyebrow"><span id="liveDot" class="live-dot loading"></span>Portfolio Overview</div>
+            <h1>資產總覽</h1>
+            <p class="subtitle">最後更新 <span id="updateTime">待更新...</span></p>
+        </div>
+        <div class="actions">
+            <button class="btn" onclick="saveData()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                儲存資料
+            </button>
+            <button class="btn" onclick="exportData()">匯出備份</button>
+            <button class="btn" onclick="document.getElementById('importFile').click()">匯入備份</button>
+            <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(this)">
+            <span id="syncState" style="font-size:12px;opacity:.7">尚未登入</span>
+            <button id="loginBtn" class="btn" onclick="toggleLogin()">Google 登入</button>
+            <button id="refreshBtn" class="btn btn-primary" onclick="updatePrices()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+                更新價格與匯率
+            </button>
+        </div>
+    </header>
+
+    <!-- Overview -->
+    <section class="grid grid-overview">
+        <div class="card card-hero">
+            <p class="card-label">總資產</p>
+            <p class="card-value"><span class="currency">NT$</span><span id="allTotalTwd">0</span></p>
+            <p id="allTotalUsd" class="card-sub">≈ US$ 0.00</p>
+            <div id="catBar" class="cat-bar"></div>
+        </div>
+        <div class="card">
+            <p class="card-label"><span class="dot" style="background:var(--c-crypto)"></span>加密貨幣<span id="catPctCrypto" class="pct-pill">0%</span></p>
+            <p class="card-value"><span class="currency">NT$</span><span id="catCrypto">0</span></p>
+        </div>
+        <div class="card">
+            <p class="card-label"><span class="dot" style="background:var(--c-bank)"></span>銀行存款<span id="catPctBank" class="pct-pill">0%</span></p>
+            <p class="card-value"><span class="currency">NT$</span><span id="catBank">0</span></p>
+        </div>
+        <div class="card">
+            <p class="card-label"><span class="dot" style="background:var(--c-stock)"></span>股票<span id="catPctStock" class="pct-pill">0%</span></p>
+            <p class="card-value"><span class="currency">NT$</span><span id="catStock">0</span></p>
+        </div>
+    </section>
+
+    <div class="tabbar">
+        <div class="tabs">
+            <button class="tab" data-tab="crypto" onclick="switchTab('crypto')"><span class="dot" style="background:var(--c-crypto)"></span>加密貨幣</button>
+            <button class="tab" data-tab="bank" onclick="switchTab('bank')"><span class="dot" style="background:var(--c-bank)"></span>銀行</button>
+            <button class="tab" data-tab="stock" onclick="switchTab('stock')"><span class="dot" style="background:var(--c-stock)"></span>股票</button>
+        </div>
+        <div class="rates">
+            <div class="rate"><label>USD/TWD</label><input type="number" id="twdRate" value="32.5" step="0.01" oninput="calculateAll()" title="自動抓取，也可手動修改"></div>
+            <div class="rate"><label>JPY/TWD</label><input type="number" id="jpyRate" value="0.21" step="0.0001" oninput="calculateAll()" title="自動抓取，也可手動修改"></div>
+        </div>
+    </div>
+
+    <!-- ========== Crypto ========== -->
+    <div id="panel-crypto" class="panel">
+        <section class="grid grid-3">
+            <div class="card">
+                <p class="card-label">加密資產總值</p>
+                <p class="card-value"><span class="currency">NT$</span><span id="grandTotalTwd">0</span></p>
+                <p id="grandTotalUsd" class="card-sub">≈ US$ 0.00</p>
+            </div>
+            <div class="card">
+                <p class="card-label">美元穩定幣總值</p>
+                <p id="stableTotalUsd" class="card-value">$ 0</p>
+                <p id="stableTotalTwd" class="card-sub green">≈ NT$ 0</p>
+            </div>
+            <div class="card">
+                <p class="card-label">穩定幣占比</p>
+                <div class="ratio-row">
+                    <svg class="ring" viewBox="0 0 64 64">
+                        <circle class="track" cx="32" cy="32" r="27"/>
+                        <circle id="ratioRing" class="fill" cx="32" cy="32" r="27" stroke-dasharray="169.65" stroke-dashoffset="169.65"/>
+                    </svg>
+                    <div>
+                        <p id="stableRatio" class="card-value green">0%</p>
+                        <p id="riskRatio" class="card-sub">風險資產 0%</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" style="margin-bottom:14px">
+            <div class="alloc-head">
+                <p class="card-label" style="margin:0">資產配置</p>
+                <p class="hint" id="allocCount"></p>
+            </div>
+            <div id="allocBar" class="alloc-bar"></div>
+            <div id="legend" class="legend"></div>
+        </section>
+
+        <section class="card table-card">
+            <div class="table-head">
+                <div>
+                    <p class="table-title">持倉明細</p>
+                    <p class="hint" id="cryptoHint"></p>
+                </div>
+                <div class="head-tools">
+                    <label class="toggle" id="hideEmptyWrap"><input type="checkbox" id="hideEmpty" onchange="applyColumnVisibility()">隱藏無持倉幣種</label>
+                    <button class="btn btn-sm" onclick="openAddCoin()">＋ 新增幣種</button>
+                    <button class="btn btn-sm" onclick="addExchange()">＋ 新增交易所</button>
+                    <div class="seg" id="cryptoSeg">
+                        <button data-view="coin" onclick="setCryptoView('coin')">依幣種</button>
+                        <button data-view="exchange" onclick="setCryptoView('exchange')">依交易所</button>
+                        <button data-view="matrix" onclick="setCryptoView('matrix')">表格</button>
+                    </div>
+                </div>
+            </div>
+            <div id="cv-coin" class="cview"></div>
+            <div id="cv-exchange" class="cview"></div>
+            <div id="cv-matrix" class="cview table-container">
+                <table>
+                    <thead><tr id="headerRow"><th class="row-label">交易所 \ 幣種</th></tr></thead>
+                    <tbody id="mainBody"></tbody>
+                    <tfoot id="footerBody"></tfoot>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ========== Bank ========== -->
+    <div id="panel-bank" class="panel">
+        <section class="grid grid-3">
+            <div class="card">
+                <p class="card-label">台幣存款</p>
+                <p class="card-value"><span class="currency">NT$</span><span id="bankTWD">0</span></p>
+                <p id="bankTWDpct" class="card-sub">占銀行 0%</p>
+                <div class="twd-split" id="bankTWDSplit"></div>
+            </div>
+            <div class="card">
+                <p class="card-label">美金存款</p>
+                <p class="card-value"><span class="currency">US$</span><span id="bankUSD">0</span></p>
+                <p id="bankUSDtwd" class="card-sub green">≈ NT$ 0</p>
+            </div>
+            <div class="card">
+                <p class="card-label">日圓存款</p>
+                <p class="card-value"><span class="currency">¥</span><span id="bankJPY">0</span></p>
+                <p id="bankJPYtwd" class="card-sub green">≈ NT$ 0</p>
+            </div>
+        </section>
+
+        <section class="card table-card">
+            <div class="table-head">
+                <div>
+                    <p class="table-title">各銀行存款</p>
+                    <p class="hint" id="bankHint"></p>
+                </div>
+                <div class="head-tools">
+                    <button class="btn btn-sm" onclick="addBank()">＋ 新增銀行</button>
+                    <div class="seg" id="bankSeg">
+                        <button data-view="cur" onclick="setBankView('cur')">依幣別</button>
+                        <button data-view="bank" onclick="setBankView('bank')">依銀行</button>
+                        <button data-view="table" onclick="setBankView('table')">表格</button>
+                    </div>
+                </div>
+            </div>
+            <div id="bv-cur" class="cview"></div>
+            <div id="bv-bank" class="cview"></div>
+            <div id="bv-table" class="cview table-container">
+                <table>
+                    <thead><tr id="bankHeader"><th class="row-label">銀行 \ 幣別</th></tr></thead>
+                    <tbody id="bankBody"></tbody>
+                    <tfoot id="bankFooter"></tfoot>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ========== Stock ========== -->
+    <div id="panel-stock" class="panel">
+        <section class="grid grid-stock" id="stockSummaryGrid">
+            <div class="card" id="mktSplitCard">
+                <p class="card-label">台股 / 美股占比</p>
+                <div class="ratio-row">
+                    <svg class="ring" viewBox="0 0 64 64">
+                        <circle id="mktTrack" class="track" cx="32" cy="32" r="27"/>
+                        <circle id="mktRing" class="fill" cx="32" cy="32" r="27" stroke-dasharray="169.65" stroke-dashoffset="169.65" style="stroke:#f472b6"/>
+                    </svg>
+                    <div>
+                        <p id="twPctVal" class="card-value" style="color:#f472b6">0%</p>
+                        <p id="usPctVal" class="card-sub">美股 0%</p>
+                    </div>
+                </div>
+                <div class="split-legend">
+                    <span><i class="dot" style="background:#f472b6"></i>台股 <b id="twAmt" style="font-weight:500;color:var(--text)">NT$ 0</b></span>
+                    <span><i class="dot" style="background:#22d3ee"></i>美股 <b id="usAmt" style="font-weight:500;color:var(--text)">US$ 0</b></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card table-card">
+            <div class="table-head">
+                <div>
+                    <p class="table-title">股票持倉</p>
+                    <p class="hint" id="stockHint"></p>
+                </div>
+                <div class="head-tools">
+                    <button class="btn btn-sm" onclick="addStock()">＋ 新增股票</button>
+                    <button class="btn btn-sm" onclick="addBroker()">＋ 新增券商</button>
+                    <button class="btn btn-sm" onclick="document.getElementById('keyPanel').classList.toggle('show')">美股報價設定</button>
+                    <div class="seg" id="stockSeg">
+                        <button data-view="stock" onclick="setStockView('stock')">依股票</button>
+                        <button data-view="broker" onclick="setStockView('broker')">依券商</button>
+                        <button data-view="table" onclick="setStockView('table')">表格</button>
+                    </div>
+                </div>
+            </div>
+            <div class="key-panel" id="keyPanel">
+                <div class="key-input"><input type="password" id="finnhubKey" placeholder="Finnhub API Key（選填）" oninput="setFinnhubKey(this.value)"></div>
+                <p class="hint">沒填也能用：GOOGL、NVDA、TSLA、TSM、MSFT、META、MSTR 會用 Ondo 代幣價格，其他美股可手動輸入現價。到 finnhub.io 可免費申請 Key。</p>
+            </div>
+            <div id="sv-stock" class="cview"></div>
+            <div id="sv-broker" class="cview"></div>
+            <div id="sv-table" class="cview table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="row-label">代號</th>
+                            <th class="left">名稱</th>
+                            <th class="left">市場</th>
+                            <th>股數</th>
+                            <th>現價</th>
+                            <th>市值（原幣）</th>
+                            <th>市值（TWD）</th>
+                            <th>占比</th>
+                            <th style="min-width:44px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<div class="modal-bg" id="addCoinModal" onclick="if (event.target === this) closeAddCoin()">
+    <div class="modal">
+        <div class="modal-head"><h3>新增幣種</h3><button class="modal-close" onclick="closeAddCoin()">×</button></div>
+        <div class="modal-body">
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+                <input class="m-input" id="coinSearch" placeholder="搜尋名稱或代號，例如 SOL、Pendle、Hyperliquid" oninput="onCoinSearch(this.value)" autocomplete="off">
+            </div>
+            <div class="results" id="coinResults"></div>
+
+            <div class="divider">搜尋不到？手動新增（價格自己填）</div>
+            <div class="manual-grid">
+                <label>代號<input class="m-input" id="manualSym" placeholder="例如 POINTS"></label>
+                <label>價格 (USD)<input class="m-input" id="manualPrice" type="number" step="any" placeholder="0"></label>
+            </div>
+            <div class="manual-row">
+                <label class="toggle"><input type="checkbox" id="manualStable">計入美元穩定幣</label>
+                <button class="btn btn-sm" onclick="addManualCoin()">新增</button>
+            </div>
+            <button class="restore-link" id="restoreLink" onclick="restoreCoins()"></button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ===================== 設定 ===================== */
+    const DEFAULT_EXCHANGES = ["Binance", "Bybit", "Bitget", "OKX", "派網", "ether.fi", "bitget wallet"];
+    const DEFAULT_BANKS = ["永豐", "國泰", "LINE Bank"];
+    const DEFAULT_BROKERS = ["永豐", "國泰"];
+    let EXCHANGES = [...DEFAULT_EXCHANGES];
+    let BANKS = [...DEFAULT_BANKS];
+    let BROKERS = [...DEFAULT_BROKERS];
+
+    const BASE_COINS = [
+        { id: 'tether', symbol: 'USDT', isStable: true },
+        { id: 'usd-coin', symbol: 'USDC', isStable: true },
+        { id: 'bitcoin', symbol: 'BTC', isStable: false },
+        { id: 'ethereum', symbol: 'ETH', isStable: false },
+        { id: 'binancecoin', symbol: 'BNB', isStable: false },
+        { id: 'dogecoin', symbol: 'DOGE', isStable: false },
+        { id: 'bybit-staked-sol', symbol: 'BBSOL', isStable: false },
+        { id: 'tether-gold', symbol: 'XAUT', isStable: false },
+        { id: 'mantle', symbol: 'MNT', isStable: false },
+        { id: 'alphabet-class-a-ondo-tokenized-stock', symbol: 'rGOOGL', isStable: false },
+        { id: 'nvidia-ondo-tokenized-stock', symbol: 'rNVDA', isStable: false },
+        { id: 'tesla-ondo-tokenized-stock', symbol: 'rTSLA', isStable: false },
+        { id: 'taiwan-semiconductor-manufacturing-ondo-tokenized-stock', symbol: 'rTSM', isStable: false },
+        { id: 'microsoft-ondo-tokenized-stock', symbol: 'rMSFT', isStable: false },
+        { id: 'meta-platforms-ondo-tokenized-stock', symbol: 'rMETA', isStable: false },
+        { id: 'microstrategy-ondo-tokenized-stock', symbol: 'rMSTR', isStable: false, defaultPrice: 150 },
+        { id: 'spacex-ondo-tokenized-stock', symbol: 'rSPECX', isStable: false },
+        { id: 'united-stables', symbol: 'U', isStable: true },
+        { id: 'usd1', symbol: 'USD1', isStable: true },
+        { id: 'usdgo', symbol: 'USDGO', isStable: true },
+        { id: 'bitget-token', symbol: 'BGB', isStable: false },
+        { id: 'okb', symbol: 'OKB', isStable: false }
+    ];
+
+    let COINS = [];
+    function buildCoins() {
+        const ov = settings.coinOverrides || {};
+        COINS = [...BASE_COINS, ...(settings.customCoins || [])]
+            .filter(c => !(ov[c.id] && ov[c.id].hidden))
+            .map(c => (ov[c.id] && ov[c.id].isStable !== undefined) ? Object.assign({}, c, { isStable: ov[c.id].isStable }) : c);
+        COINS.forEach(c => { if (c.manual) prices[c.id] = c.manualPrice || 0; });
+    }
+
+
+    const CURRENCIES = [
+        { code: 'TWD', label: '台幣活存' },
+        { code: 'TWD_TD', label: '台幣定存' },
+        { code: 'USD', label: '美金' },
+        { code: 'JPY', label: '日圓' }
+    ];
+
+    // 美股代號 → Ondo 代幣（沒有 Finnhub key 時的備援價格）
+    const ONDO_MAP = {
+        GOOGL: 'alphabet-class-a-ondo-tokenized-stock', NVDA: 'nvidia-ondo-tokenized-stock',
+        TSLA: 'tesla-ondo-tokenized-stock', TSM: 'taiwan-semiconductor-manufacturing-ondo-tokenized-stock',
+        MSFT: 'microsoft-ondo-tokenized-stock', META: 'meta-platforms-ondo-tokenized-stock',
+        MSTR: 'microstrategy-ondo-tokenized-stock'
+    };
+
+    const PALETTE = ['#818cf8', '#34d399', '#f59e0b', '#60a5fa', '#f472b6', '#a78bfa', '#22d3ee', '#fb7185', '#facc15', '#4ade80', '#c084fc', '#38bdf8'];
+
+    const KEY_CRYPTO = 'cryptoHoldingsMatrixV3_Full';
+    const KEY_BANK = 'bankHoldingsV1';
+    const KEY_STOCK = 'stockHoldingsV1';
+    const KEY_SETTINGS = 'assetSettingsV1';
+
+    /* ===================== 狀態 ===================== */
+    let holdings = {}, prices = {}, colTotals = {};
+    let bankHoldings = {};
+    let stocks = [];
+    let settings = { tab: 'crypto', finnhubKey: '', customCoins: [], coinOverrides: {} };
+    let totals = { crypto: 0, bank: 0, stock: 0 };
+
+    const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+    const fmt = (n, min = 2, max = 2) => (n || 0).toLocaleString(undefined, { minimumFractionDigits: min, maximumFractionDigits: max });
+    const usdRate = () => parseFloat(document.getElementById('twdRate').value) || 32.5;
+    const jpyRate = () => parseFloat(document.getElementById('jpyRate').value) || 0.21;
+    const toTwd = (code, amt) => code === 'USD' ? amt * usdRate() : code === 'JPY' ? amt * jpyRate() : amt;
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function init() {
+        holdings = load(KEY_CRYPTO, {});
+        bankHoldings = load(KEY_BANK, {});
+        stocks = load(KEY_STOCK, []);
+        settings = Object.assign(settings, load(KEY_SETTINGS, {}));
+        document.getElementById('finnhubKey').value = settings.finnhubKey || '';
+        settings.customCoins = settings.customCoins || [];
+        settings.coinOverrides = settings.coinOverrides || {};
+        EXCHANGES = Array.isArray(settings.exchanges) && settings.exchanges.length ? settings.exchanges : [...DEFAULT_EXCHANGES];
+        BANKS = Array.isArray(settings.banks) && settings.banks.length ? settings.banks : [...DEFAULT_BANKS];
+        BROKERS = Array.isArray(settings.brokers) && settings.brokers.length ? settings.brokers : [...DEFAULT_BROKERS];
+        settings.exchanges = EXCHANGES;
+        settings.banks = BANKS;
+        settings.brokers = BROKERS;
+        stocks.forEach(x => { if (!BROKERS.includes(x.broker)) x.broker = BROKERS[0]; x.pending = false; });
+        buildCoins();
+
+        renderCryptoHeader();
+        renderCryptoRows();
+        renderBank();
+        renderStockSummaryCards();
+        renderStocks();
+        switchTab(settings.tab || 'crypto');
+        calculateAll();
+        setCryptoView(settings.cryptoView || 'coin');
+        setBankView(settings.bankView || 'cur');
+        setStockView(settings.stockView || 'stock');
+        updatePrices();
+    }
+
+    function persist() {
+        try {
+            localStorage.setItem(KEY_CRYPTO, JSON.stringify(holdings));
+            localStorage.setItem(KEY_BANK, JSON.stringify(bankHoldings));
+            localStorage.setItem(KEY_STOCK, JSON.stringify(stocks));
+            localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings));
+        } catch (e) {}
+    }
+
+    function switchTab(tab) {
+        settings.tab = tab;
+        document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+        persist();
+    }
+
+    /* ===================== 加密貨幣 ===================== */
+    function renderCryptoHeader() {
+        const header = document.getElementById('headerRow');
+        header.innerHTML = '<th class="row-label">交易所 \\ 幣種</th>';
+        COINS.forEach(coin => {
+            const th = document.createElement('th');
+            th.dataset.col = coin.id;
+            th.innerHTML = coin.symbol + (coin.isStable ? '<span class="tag">USD</span>' : '');
+            header.appendChild(th);
+        });
+    }
+
+    function renderCryptoRows() {
+        const tbody = document.getElementById('mainBody');
+        tbody.innerHTML = '';
+        EXCHANGES.forEach(ex => {
+            const tr = document.createElement('tr');
+            let html = `<td class="row-label" style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span>${esc(ex)}</span>${EXCHANGES.length > 1 ? `<button class="del-btn" title="移除交易所" onclick="removeExchange('${esc(ex).replace(/'/g, "\\'")}')">×</button>` : ''}</td>`;
+            COINS.forEach(coin => {
+                const val = (holdings[ex] && holdings[ex][coin.id]) ? holdings[ex][coin.id] : '';
+                html += `<td data-col="${coin.id}"><input class="cell${val ? ' has-value' : ''}" type="number" step="any" value="${val}" placeholder="—" oninput="updateHolding('${ex}', '${coin.id}', this)"></td>`;
+            });
+            tr.innerHTML = html;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateHolding(ex, coinId, el) {
+        if (!holdings[ex]) holdings[ex] = {};
+        holdings[ex][coinId] = parseFloat(el.value) || 0;
+        el.classList.toggle('has-value', !!holdings[ex][coinId]);
+        calculateAll();
+    }
+
+    function manualSetPrice(coinId) {
+        const coin = COINS.find(c => c.id === coinId);
+        const newPrice = prompt(`請輸入 ${coin ? coin.symbol : coinId} 的手動價格 (USD):`, prices[coinId] || 0);
+        if (newPrice !== null) {
+            prices[coinId] = parseFloat(newPrice) || 0;
+            const cc = settings.customCoins.find(c => c.id === coinId);
+            if (cc && cc.manual) cc.manualPrice = prices[coinId];
+            calculateAll();
+        }
+    }
+
+    function calcCrypto() {
+        const footer = document.getElementById('footerBody');
+        const twdRate = usdRate();
+        footer.innerHTML = '';
+        colTotals = {};
+        let grandTotalUsd = 0, stableTotalUsd = 0;
+        const values = {};
+
+        COINS.forEach(coin => {
+            let sum = 0;
+            EXCHANGES.forEach(ex => { sum += (holdings[ex] && holdings[ex][coin.id]) ? holdings[ex][coin.id] : 0; });
+            colTotals[coin.id] = sum;
+            values[coin.id] = sum * (prices[coin.id] || 0);
+            grandTotalUsd += values[coin.id];
+            if (coin.isStable) stableTotalUsd += values[coin.id];
+        });
+
+        const rowSpecs = [
+            { label: '現價 (USD)', cls: 'f-price', data: cid => `<span class="price-editable" title="點擊可手動修改價格" onclick="manualSetPrice('${cid}')">${fmt(prices[cid] || 0, 2, 4)}</span>` },
+            { label: '總量', cls: 'f-qty', data: cid => colTotals[cid] > 0 ? colTotals[cid].toLocaleString(undefined, { maximumFractionDigits: 8 }) : null },
+            { label: '價值 (USD)', cls: 'f-usd', data: cid => values[cid] > 0 ? fmt(values[cid]) : null },
+            { label: '價值 (TWD)', cls: 'f-twd', data: cid => values[cid] > 0 ? fmt(values[cid] * twdRate, 0, 0) : null },
+            { label: '占比', cls: 'f-pct', data: cid => {
+                if (!(grandTotalUsd > 0 && values[cid] > 0)) return null;
+                const pct = values[cid] / grandTotalUsd * 100;
+                return `<span class="pct-wrap">${pct.toFixed(2)}%<span class="pct-bar"><i style="width:${Math.min(pct, 100)}%"></i></span></span>`;
+            }}
+        ];
+
+        rowSpecs.forEach(spec => {
+            const tr = document.createElement('tr');
+            let html = `<td class="row-label">${spec.label}</td>`;
+            COINS.forEach(coin => {
+                const v = spec.data(coin.id);
+                html += v === null ? `<td data-col="${coin.id}" class="${spec.cls} zero">—</td>` : `<td data-col="${coin.id}" class="${spec.cls}">${v}</td>`;
+            });
+            tr.innerHTML = html;
+            footer.appendChild(tr);
+        });
+
+        document.getElementById('grandTotalTwd').innerText = fmt(grandTotalUsd * twdRate, 0, 0);
+        document.getElementById('grandTotalUsd').innerText = `≈ US$ ${fmt(grandTotalUsd)}`;
+        document.getElementById('stableTotalUsd').innerText = `$ ${fmt(stableTotalUsd)}`;
+        document.getElementById('stableTotalTwd').innerText = `≈ NT$ ${fmt(stableTotalUsd * twdRate, 0, 0)}`;
+        const ratio = grandTotalUsd > 0 ? stableTotalUsd / grandTotalUsd * 100 : 0;
+        document.getElementById('stableRatio').innerText = `${ratio.toFixed(2)}%`;
+        document.getElementById('riskRatio').innerText = `風險資產 ${(grandTotalUsd > 0 ? 100 - ratio : 0).toFixed(2)}%`;
+        document.getElementById('ratioRing').style.strokeDashoffset = 2 * Math.PI * 27 * (1 - ratio / 100);
+
+        renderAllocation(values, grandTotalUsd);
+        applyColumnVisibility();
+        lastValues = values; lastCryptoTotal = grandTotalUsd;
+        updateCoinFields();
+        if (settings.cryptoView === 'exchange') renderExchangeView();
+        return grandTotalUsd * twdRate;
+    }
+
+    function renderAllocation(values, total) {
+        const bar = document.getElementById('allocBar'), legend = document.getElementById('legend');
+        const items = COINS.filter(c => values[c.id] > 0).map(c => ({ symbol: c.symbol, value: values[c.id], color: coinColor(c.id) })).sort((a, b) => b.value - a.value);
+        document.getElementById('allocCount').innerText = items.length ? `${items.length} 種資產` : '';
+        if (!items.length || total <= 0) {
+            bar.innerHTML = '';
+            legend.innerHTML = '<span class="empty-note">輸入持倉數量後，這裡會顯示資產配置</span>';
+            return;
+        }
+        bar.innerHTML = items.map((it, i) => `<div style="width:${it.value / total * 100}%;background:${it.color}" title="${it.symbol} ${(it.value / total * 100).toFixed(2)}%"></div>`).join('');
+        legend.innerHTML = items.map((it, i) => `<span class="legend-item"><span class="dot" style="background:${it.color}"></span><span class="sym">${it.symbol}</span><span class="pct">${(it.value / total * 100).toFixed(1)}%</span></span>`).join('');
+    }
+
+    function applyColumnVisibility() {
+        const hide = document.getElementById('hideEmpty').checked;
+        COINS.forEach(coin => {
+            const h = hide && !(colTotals[coin.id] > 0);
+            document.querySelectorAll(`#panel-crypto [data-col="${coin.id}"]`).forEach(el => el.classList.toggle('col-hidden', h));
+        });
+    }
+
+
+    /* ---------- 加密貨幣：依幣種 / 依交易所 檢視 ---------- */
+    const EX_PALETTE = ['#f0b90b', '#fb923c', '#22d3ee', '#e5e7eb', '#a78bfa', '#818cf8', '#34d399', '#f472b6', '#60a5fa', '#facc15', '#fb7185', '#4ade80'];
+    const exColor = i => EX_PALETTE[i % EX_PALETTE.length];
+
+    function addExchange() {
+        const raw = prompt('請輸入要新增的交易所 / 錢包名稱（例如 MEXC、Gate、Ledger）：');
+        if (!raw) return;
+        const name = raw.trim();
+        if (!name) return;
+        if (EXCHANGES.includes(name)) { showToast(`${name} 已經在清單裡了`); return; }
+        EXCHANGES.push(name);
+        settings.exchanges = EXCHANGES;
+        if (settings.cryptoView === 'matrix') renderCryptoRows();
+        if (settings.cryptoView === 'coin') renderCoinView();
+        calculateAll();
+        showToast(`✓ 已新增交易所：${name}`);
+    }
+
+    function removeExchange(name) {
+        if (EXCHANGES.length <= 1) { showToast('至少需保留一個交易所'); return; }
+        const hasAsset = COINS.some(c => amt(name, c.id) > 0);
+        if (!confirm(hasAsset ? `確定移除「${name}」？該交易所底下的所有持倉數量也會一起刪除。` : `確定從清單移除「${name}」？`)) return;
+        EXCHANGES = EXCHANGES.filter(x => x !== name);
+        settings.exchanges = EXCHANGES;
+        delete holdings[name];
+        if (settings.cryptoView === 'matrix') renderCryptoRows();
+        if (settings.cryptoView === 'coin') renderCoinView();
+        calculateAll();
+        showToast(`已移除交易所：${name}`);
+    }
+    const COIN_COLORS = { USDT: '#26a17b', USDC: '#3b82f6', BTC: '#f7931a', ETH: '#8b9cf7', BNB: '#f0b90b', DOGE: '#c2a633', BBSOL: '#f7a600', XAUT: '#d4af37', MNT: '#65b3ae', U: '#34d399', USD1: '#60a5fa', USDGO: '#22d3ee', BGB: '#1fc7d4', OKB: '#e5e7eb' };
+    const coinColor = id => { const i = COINS.findIndex(c => c.id === id); const c = COINS[i]; return (c && COIN_COLORS[c.symbol]) || PALETTE[i % PALETTE.length]; };
+    const coinGlyph = c => c.symbol.startsWith('r') && c.symbol.length > 2 ? c.symbol.slice(1, 2) : c.symbol.slice(0, 1);
+    const qtyFmt = n => n.toLocaleString(undefined, { maximumFractionDigits: n >= 100 ? 2 : n >= 1 ? 4 : 8 });
+    const amt = (ex, cid) => (holdings[ex] && holdings[ex][cid]) || 0;
+    let lastValues = {}, lastCryptoTotal = 0, expanded = new Set(), showUnheld = false;
+    const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+
+    function setCryptoView(v) {
+        settings.cryptoView = v;
+        document.querySelectorAll('#cryptoSeg button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+        ['coin', 'exchange', 'matrix'].forEach(k => document.getElementById('cv-' + k).classList.toggle('active', k === v));
+        document.getElementById('hideEmptyWrap').style.display = v === 'matrix' ? '' : 'none';
+        document.getElementById('cryptoHint').innerText = {
+            coin: '點任一幣種展開，輸入各交易所的數量 · 點擊價格可手動修改',
+            exchange: '各交易所的資產分布 · 要修改數量請切到「依幣種」或「表格」',
+            matrix: '直接在格子裡輸入數量 · 點擊價格可手動修改'
+        }[v];
+        if (v === 'matrix') renderCryptoRows();
+        calculateAll();
+        if (v === 'coin') renderCoinView();
+    }
+
+    function toggleCoin(id) {
+        expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+        renderCoinView();
+    }
+    function toggleUnheld() { showUnheld = !showUnheld; renderCoinView(); }
+
+    function coinRowHtml(c) {
+        const open = expanded.has(c.id), held = colTotals[c.id] > 0;
+        const fields = EXCHANGES.map((ex, i) => {
+            const v = amt(ex, c.id) || '';
+            const exEsc = esc(ex).replace(/'/g, "\\'");
+            return `<label class="ex-field"><span><i style="background:${exColor(i)}"></i>${esc(ex)}</span><input class="cell${v ? ' has-value' : ''}" type="number" step="any" value="${v}" placeholder="0" oninput="updateHolding('${exEsc}', '${c.id}', this)"></label>`;
+        }).join('');
+        return `<div class="coin-row${open ? ' open' : ''}${held ? '' : ' dim'}" id="crow-${c.id}">
+            <div class="coin-main" onclick="toggleCoin('${c.id}')">
+                <div class="coin-id"><span class="coin-icon" style="--c:${coinColor(c.id)}">${coinInner(c)}</span>
+                    <div style="min-width:0"><div class="coin-sym">${c.symbol}${c.isStable ? '<span class="tag">USD</span>' : ''}</div><div class="coin-sub" id="cq-${c.id}"></div></div></div>
+                <div class="coin-price"><span class="price-editable" id="cp-${c.id}" title="點擊可手動修改價格" onclick="event.stopPropagation(); manualSetPrice('${c.id}')"></span></div>
+                <div class="coin-dist"><div class="dist-bar" id="cdb-${c.id}"></div><div class="dist-legend" id="cdl-${c.id}"></div></div>
+                <div class="coin-val"><div class="v-twd" id="ct-${c.id}"></div><div class="v-usd" id="cu-${c.id}"></div></div>
+                <div class="coin-pct" id="cpc-${c.id}"></div>
+                ${CHEV}
+            </div>
+            <div class="coin-edit">${fields}
+                <div class="coin-tools">
+                    <label class="toggle"><input type="checkbox"${c.isStable ? ' checked' : ''} onchange="setCoinStable('${c.id}', this.checked)">計入美元穩定幣</label>
+                    ${c.manual ? '<span class="hint">手動價格資產 · 點價格可修改</span>' : ''}
+                    <button class="link-danger" onclick="removeCoin('${c.id}')">移除此幣種</button>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function renderCoinView() {
+        const el = document.getElementById('cv-coin');
+        // 有持倉的排前面；剛新增或正在編輯（展開中）的未持有幣種也留在主清單
+        const held = COINS.filter(c => colTotals[c.id] > 0).sort((a, b) => (lastValues[b.id] || 0) - (lastValues[a.id] || 0))
+            .concat(COINS.filter(c => !(colTotals[c.id] > 0) && expanded.has(c.id)));
+        const unheld = COINS.filter(c => !(colTotals[c.id] > 0) && !expanded.has(c.id));
+        let html = `<div class="coin-list-head"><span>幣種</span><span>現價 USD</span><span>交易所分布</span><span>價值</span><span>占比</span><span></span></div>`;
+        html += held.length ? held.map(coinRowHtml).join('') : '<div class="coin-empty">還沒有持倉，展開下方「未持有的幣種」開始輸入</div>';
+        html += `<div class="list-foot">${unheld.length ? `<button class="unheld-toggle${showUnheld ? ' open' : ''}" onclick="toggleUnheld()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 6 15 12 9 18"/></svg>未持有的幣種（${unheld.length}）</button>` : '<span></span>'}<button class="add-btn" onclick="openAddCoin()">＋ 新增幣種</button></div>`;
+        if (unheld.length && showUnheld) html += unheld.map(coinRowHtml).join('');
+        el.innerHTML = html;
+        updateCoinFields();
+    }
+
+    function updateCoinFields() {
+        const rate = usdRate();
+        COINS.forEach(c => {
+            const q = document.getElementById('cq-' + c.id);
+            if (!q) return;
+            const qty = colTotals[c.id] || 0, v = lastValues[c.id] || 0;
+            q.innerText = qty > 0 ? `${qtyFmt(qty)} ${c.symbol}` : '未持有';
+            document.getElementById('crow-' + c.id).classList.toggle('dim', !(qty > 0));
+            document.getElementById('cp-' + c.id).innerText = fmt(prices[c.id] || 0, 2, (prices[c.id] || 0) < 1 ? 4 : 2);
+            document.getElementById('ct-' + c.id).innerText = v > 0 ? `NT$ ${fmt(v * rate, 0, 0)}` : '—';
+            document.getElementById('cu-' + c.id).innerText = v > 0 ? `US$ ${fmt(v)}` : '';
+            const pct = lastCryptoTotal > 0 ? v / lastCryptoTotal * 100 : 0;
+            document.getElementById('cpc-' + c.id).innerHTML = v > 0 ? `<span class="pct-wrap">${pct.toFixed(2)}%<span class="pct-bar"><i style="width:${Math.min(pct, 100)}%"></i></span></span>` : '';
+            const parts = EXCHANGES.map((ex, i) => ({ ex, i, a: amt(ex, c.id) })).filter(x => x.a > 0).sort((a, b) => b.a - a.a);
+            document.getElementById('cdb-' + c.id).innerHTML = parts.map(x => `<div style="width:${x.a / qty * 100}%;background:${exColor(x.i)}" title="${x.ex} ${qtyFmt(x.a)}"></div>`).join('');
+            document.getElementById('cdl-' + c.id).innerHTML = parts.map(x => `<span><i style="background:${exColor(x.i)}"></i>${x.ex}<b>${x.a / qty * 100 < 1 ? '<1' : (x.a / qty * 100).toFixed(0)}%</b></span>`).join('');
+        });
+    }
+
+    function renderExchangeView() {
+        const rate = usdRate();
+        const list = EXCHANGES.map((ex, i) => {
+            const items = COINS.map(c => ({ c, q: amt(ex, c.id), v: amt(ex, c.id) * (prices[c.id] || 0) })).filter(x => x.q > 0).sort((a, b) => b.v - a.v);
+            return { ex, i, items, total: items.reduce((s, x) => s + x.v, 0) };
+        }).sort((a, b) => b.total - a.total);
+        document.getElementById('cv-exchange').innerHTML = `<div class="ex-grid">${list.map(e => {
+            const pct = lastCryptoTotal > 0 ? e.total / lastCryptoTotal * 100 : 0;
+            return `<div class="ex-card${e.items.length ? '' : ' dim'}" style="--c:${exColor(e.i)}">
+                <div class="ex-head"><i></i>${esc(e.ex)}<span class="pct-pill">${pct.toFixed(1)}%</span>${EXCHANGES.length > 1 ? `<button class="ex-del" title="移除此交易所" onclick="removeExchange('${esc(e.ex).replace(/'/g, "\\'")}')">×</button>` : ''}</div>
+                <p class="card-value"><span class="currency">NT$</span>${fmt(e.total * rate, 0, 0)}</p>
+                <p class="card-sub">≈ US$ ${fmt(e.total)}</p>
+                ${e.items.length ? `<div class="ex-list">${e.items.map(x => `<div class="ex-item"><span class="coin-icon" style="--c:${coinColor(x.c.id)}">${coinInner(x.c)}</span><span class="nm">${x.c.symbol}<small>${qtyFmt(x.q)}</small></span><span class="vl">NT$ ${fmt(x.v * rate, 0, 0)}<small>US$ ${fmt(x.v)}</small></span></div>`).join('')}</div>` : '<p class="card-sub" style="margin-top:14px;font-family:var(--sans)">沒有持倉</p>'}
+            </div>`;
+        }).join('')}</div>`;
+    }
+
+
+    /* ---------- 新增 / 移除幣種 ---------- */
+    const STABLE_SYMS = ['USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'PYUSD', 'USDE', 'USDS', 'USD0', 'USDD', 'FRAX', 'LUSD', 'GHO', 'CRVUSD', 'USD1', 'RLUSD', 'USDG', 'BUSD'];
+    let searchTimer, searchResults = [];
+
+    function coinInner(c) {
+        return c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(coinGlyph(c))}'))">` : coinGlyph(c);
+    }
+
+    function openAddCoin() {
+        document.getElementById('addCoinModal').classList.add('show');
+        const inp = document.getElementById('coinSearch');
+        inp.value = ''; document.getElementById('coinResults').innerHTML = '';
+        const hidden = BASE_COINS.filter(c => settings.coinOverrides[c.id] && settings.coinOverrides[c.id].hidden);
+        const rl = document.getElementById('restoreLink');
+        rl.style.display = hidden.length ? '' : 'none';
+        rl.innerText = `還原已移除的預設幣種（${hidden.map(c => c.symbol).join('、')}）`;
+        setTimeout(() => inp.focus(), 50);
+    }
+    function closeAddCoin() { document.getElementById('addCoinModal').classList.remove('show'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAddCoin(); });
+
+    function onCoinSearch(q) {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => searchCoins(q), 350);
+    }
+
+    async function searchCoins(q) {
+        const box = document.getElementById('coinResults');
+        q = q.trim();
+        if (!q) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div class="note">搜尋中…</div>';
+        try {
+            const d = await getJson(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`);
+            if (document.getElementById('coinSearch').value.trim() !== q) return;
+            searchResults = ((d && d.coins) || []).slice(0, 10);
+            if (!searchResults.length) { box.innerHTML = '<div class="note">找不到，可以用下方手動新增</div>'; return; }
+            box.innerHTML = searchResults.map((r, i) => {
+                const have = COINS.some(c => c.id === r.id);
+                return `<button class="result" ${have ? 'disabled' : ''} onclick="addCoinFromSearch(${i})">
+                    <span class="coin-icon" style="--c:var(--accent)">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : esc(r.symbol.slice(0, 1))}</span>
+                    <span><div class="r-name">${esc(r.name)}</div><div class="r-sym">${esc(r.symbol)}</div></span>
+                    <span class="r-rank">${have ? '已加入' : r.market_cap_rank ? '#' + r.market_cap_rank : ''}</span>
+                </button>`;
+            }).join('');
+        } catch (e) {
+            box.innerHTML = '<div class="note">搜尋失敗（CoinGecko 連線問題），稍後再試或用下方手動新增</div>';
+        }
+    }
+
+    function addCoinFromSearch(i) {
+        const r = searchResults[i];
+        if (!r) return;
+        const sym = String(r.symbol).toUpperCase();
+        addCoinDef({ id: r.id, symbol: sym, name: r.name, thumb: r.large || r.thumb || '', isStable: STABLE_SYMS.includes(sym) });
+    }
+
+    function addManualCoin() {
+        const sym = document.getElementById('manualSym').value.trim().toUpperCase();
+        if (!sym) { document.getElementById('manualSym').focus(); return; }
+        addCoinDef({
+            id: 'custom-' + sym.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Date.now().toString(36),
+            symbol: sym, manual: true,
+            manualPrice: parseFloat(document.getElementById('manualPrice').value) || 0,
+            isStable: document.getElementById('manualStable').checked
+        });
+        document.getElementById('manualSym').value = ''; document.getElementById('manualPrice').value = '';
+        document.getElementById('manualStable').checked = false;
+    }
+
+    function addCoinDef(def) {
+        if (COINS.some(c => c.id === def.id)) { showToast(`${def.symbol} 已經在清單裡了`); return; }
+        const ov = settings.coinOverrides[def.id];
+        if (BASE_COINS.some(c => c.id === def.id)) { if (ov) delete ov.hidden; }
+        else settings.customCoins.push(def);
+        buildCoins();
+        renderCryptoHeader();
+        expanded.add(def.id);
+        closeAddCoin();
+        setCryptoView('coin');
+        showToast(`✓ 已新增 ${def.symbol}，輸入各交易所的數量即可`);
+        if (!def.manual) fetchCoinPrice(def.id);
+    }
+
+    async function fetchCoinPrice(id) {
+        try {
+            const d = await getJson(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(id)}&vs_currencies=usd`);
+            if (d[id] && d[id].usd) { prices[id] = d[id].usd; calculateAll(); }
+        } catch (e) { console.warn('抓取價格失敗', id, e); }
+    }
+
+    function setCoinStable(id, val) {
+        const cc = settings.customCoins.find(c => c.id === id);
+        if (cc) cc.isStable = val;
+        else { settings.coinOverrides[id] = Object.assign(settings.coinOverrides[id] || {}, { isStable: val }); }
+        buildCoins();
+        renderCryptoHeader();
+        calculateAll();
+        renderCoinView();
+    }
+
+    function removeCoin(id) {
+        const c = COINS.find(x => x.id === id);
+        if (!c) return;
+        const qty = colTotals[id] || 0;
+        if (!confirm(qty > 0 ? `確定移除 ${c.symbol}？目前持有的 ${qtyFmt(qty)} ${c.symbol} 數量也會一起刪除。` : `確定從清單移除 ${c.symbol}？`)) return;
+        EXCHANGES.forEach(ex => { if (holdings[ex]) delete holdings[ex][id]; });
+        if (settings.customCoins.some(x => x.id === id)) settings.customCoins = settings.customCoins.filter(x => x.id !== id);
+        else settings.coinOverrides[id] = Object.assign(settings.coinOverrides[id] || {}, { hidden: true });
+        expanded.delete(id);
+        buildCoins();
+        renderCryptoHeader();
+        if (settings.cryptoView === 'matrix') renderCryptoRows();
+        calculateAll();
+        renderCoinView();
+        showToast(`已移除 ${c.symbol}`);
+    }
+
+    function restoreCoins() {
+        Object.values(settings.coinOverrides).forEach(o => delete o.hidden);
+        buildCoins();
+        renderCryptoHeader();
+        closeAddCoin();
+        setCryptoView(settings.cryptoView || 'coin');
+        if (settings.cryptoView === 'coin') renderCoinView();
+        showToast('✓ 已還原預設幣種');
+        updatePrices();
+    }
+
+    /* ===================== 銀行 ===================== */
+    function renderBank() {
+        const head = document.getElementById('bankHeader');
+        head.innerHTML = '<th class="row-label">銀行 \\ 幣別</th>';
+        CURRENCIES.forEach(c => {
+            const th = document.createElement('th');
+            th.innerText = c.code === 'TWD_TD' ? '台幣定存 TWD' : c.code === 'TWD' ? '台幣活存 TWD' : `${c.label} ${c.code}`;
+            head.appendChild(th);
+        });
+        const th = document.createElement('th'); th.innerText = '折合台幣'; head.appendChild(th);
+
+        const tbody = document.getElementById('bankBody');
+        tbody.innerHTML = '';
+        BANKS.forEach((bank, bi) => {
+            const tr = document.createElement('tr');
+            let html = `<td class="row-label" style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span>${esc(bank)}</span>${BANKS.length > 1 ? `<button class="del-btn" title="移除銀行" onclick="removeBank('${esc(bank).replace(/'/g, "\\'")}')">×</button>` : ''}</td>`;
+            CURRENCIES.forEach(c => {
+                const val = (bankHoldings[bank] && bankHoldings[bank][c.code]) ? bankHoldings[bank][c.code] : '';
+                html += `<td><input class="cell${val ? ' has-value' : ''}" type="number" step="any" value="${val}" placeholder="—" oninput="updateBank(${bi}, '${c.code}', this)"></td>`;
+            });
+            html += `<td class="pad f-twd" id="bankRow${bi}">—</td>`;
+            tr.innerHTML = html;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateBank(bi, code, el) {
+        const bank = BANKS[bi];
+        if (!bankHoldings[bank]) bankHoldings[bank] = {};
+        bankHoldings[bank][code] = parseFloat(el.value) || 0;
+        el.classList.toggle('has-value', !!bankHoldings[bank][code]);
+        calculateAll();
+    }
+
+    function calcBank() {
+        const sums = { TWD: 0, TWD_TD: 0, USD: 0, JPY: 0 };
+        let total = 0;
+        BANKS.forEach((bank, bi) => {
+            let rowTwd = 0;
+            CURRENCIES.forEach(c => {
+                const amt = (bankHoldings[bank] && bankHoldings[bank][c.code]) || 0;
+                sums[c.code] += amt;
+                rowTwd += toTwd(c.code, amt);
+            });
+            total += rowTwd;
+            const cell = document.getElementById('bankRow' + bi);
+            if (cell) {
+                cell.innerText = rowTwd > 0 ? fmt(rowTwd, 0, 0) : '—';
+                cell.classList.toggle('zero', !(rowTwd > 0));
+            }
+        });
+
+        const footer = document.getElementById('bankFooter');
+        if (footer) {
+            const rows = [
+                { label: '合計', cls: 'f-qty', data: c => sums[c.code] > 0 ? fmt(sums[c.code], 0, 2) : null, last: '' },
+                { label: '折合台幣', cls: 'f-twd', data: c => sums[c.code] > 0 ? fmt(toTwd(c.code, sums[c.code]), 0, 0) : null, last: total > 0 ? fmt(total, 0, 0) : null },
+                { label: '占比', cls: 'f-pct', data: c => {
+                    if (!(total > 0 && sums[c.code] > 0)) return null;
+                    const pct = toTwd(c.code, sums[c.code]) / total * 100;
+                    return `<span class="pct-wrap">${pct.toFixed(2)}%<span class="pct-bar"><i style="width:${pct}%"></i></span></span>`;
+                }, last: total > 0 ? '100%' : null }
+            ];
+            footer.innerHTML = rows.map(r => {
+                let html = `<tr><td class="row-label">${r.label}</td>`;
+                CURRENCIES.forEach(c => { const v = r.data(c); html += v === null ? `<td class="${r.cls} zero">—</td>` : `<td class="${r.cls}">${v}</td>`; });
+                html += r.last === null ? `<td class="${r.cls} zero">—</td>` : `<td class="${r.cls}">${r.last}</td>`;
+                return html + '</tr>';
+            }).join('');
+        }
+
+        const twdAll = sums.TWD + sums.TWD_TD;
+        document.getElementById('bankTWD').innerText = fmt(twdAll, 0, 0);
+        document.getElementById('bankTWDpct').innerText = `占銀行 ${total > 0 ? (twdAll / total * 100).toFixed(1) : 0}%`;
+        const splitEl = document.getElementById('bankTWDSplit');
+        if (splitEl) {
+            const demandPct = twdAll > 0 ? (sums.TWD / twdAll * 100).toFixed(0) : 0;
+            const fixedPct = twdAll > 0 ? (sums.TWD_TD / twdAll * 100).toFixed(0) : 0;
+            splitEl.innerHTML = `
+                <span><i style="background:#f472b6"></i>活存 NT$ ${fmt(sums.TWD, 0, 0)}${twdAll > 0 ? ` (${demandPct}%)` : ''}</span>
+                <span><i style="background:#fbbf24"></i>定存 NT$ ${fmt(sums.TWD_TD, 0, 0)}${twdAll > 0 ? ` (${fixedPct}%)` : ''}</span>
+            `;
+        }
+
+        document.getElementById('bankUSD').innerText = fmt(sums.USD);
+        document.getElementById('bankUSDtwd').innerText = `≈ NT$ ${fmt(toTwd('USD', sums.USD), 0, 0)}`;
+        document.getElementById('bankJPY').innerText = fmt(sums.JPY, 0, 0);
+        document.getElementById('bankJPYtwd').innerText = `≈ NT$ ${fmt(toTwd('JPY', sums.JPY), 0, 0)}`;
+        bankSums = sums; bankTotal = total;
+        updateBankFields();
+        if (settings.bankView === 'bank') renderBankByBank();
+        return total;
+    }
+
+    /* ---------- 銀行：依幣別 / 依銀行 檢視 ---------- */
+    const BANK_PALETTE = ['#fb7185', '#34d399', '#facc15', '#60a5fa', '#a78bfa', '#22d3ee', '#fb923c', '#f472b6'];
+    const bankColor = bi => BANK_PALETTE[bi % BANK_PALETTE.length];
+
+    function addBank() {
+        const raw = prompt('請輸入要新增的銀行名稱（例如 台新、玉山、將來銀行）：');
+        if (!raw) return;
+        const name = raw.trim();
+        if (!name) return;
+        if (BANKS.includes(name)) { showToast(`${name} 已經在清單裡了`); return; }
+        BANKS.push(name);
+        settings.banks = BANKS;
+        if (settings.bankView === 'table') renderBank();
+        if (settings.bankView === 'cur') renderBankByCur();
+        calculateAll();
+        showToast(`✓ 已新增銀行：${name}`);
+    }
+
+    function removeBank(name) {
+        if (BANKS.length <= 1) { showToast('至少需保留一間銀行'); return; }
+        const hasMoney = CURRENCIES.some(c => bankAmt(name, c.code) > 0);
+        if (!confirm(hasMoney ? `確定移除「${name}」？該銀行的所有存款紀錄也會一起刪除。` : `確定從清單移除「${name}」？`)) return;
+        BANKS = BANKS.filter(x => x !== name);
+        settings.banks = BANKS;
+        delete bankHoldings[name];
+        if (settings.bankView === 'table') renderBank();
+        if (settings.bankView === 'cur') renderBankByCur();
+        calculateAll();
+        showToast(`已移除銀行：${name}`);
+    }
+    const CUR_META = {
+        TWD: { glyph: '活', color: '#f472b6', prefix: 'NT$ ', tag: '活存' },
+        TWD_TD: { glyph: '定', color: '#fbbf24', prefix: 'NT$ ', tag: '定存' },
+        USD: { glyph: '$', color: '#22c55e', prefix: 'US$ ', tag: 'USD' },
+        JPY: { glyph: '¥', color: '#f87171', prefix: '¥ ', tag: 'JPY' }
+    };
+    let bankSums = { TWD: 0, TWD_TD: 0, USD: 0, JPY: 0 }, bankTotal = 0, bankExpanded = new Set();
+    const bankAmt = (bank, code) => (bankHoldings[bank] && bankHoldings[bank][code]) || 0;
+    const curAmtFmt = (code, n) => CUR_META[code].prefix + fmt(n, 0, code === 'USD' ? 2 : 0);
+    const curRate = code => code === 'USD' ? usdRate() : code === 'JPY' ? jpyRate() : 1;
+    const isTwdCode = code => code === 'TWD' || code === 'TWD_TD';
+
+    function setBankView(v) {
+        settings.bankView = v;
+        document.querySelectorAll('#bankSeg button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+        ['cur', 'bank', 'table'].forEach(k => document.getElementById('bv-' + k).classList.toggle('active', k === v));
+        document.getElementById('bankHint').innerText = {
+            cur: '點任一項目展開，輸入各銀行的台幣活存、台幣定存或外幣餘額',
+            bank: '各銀行的存款分布（含台幣活存與定存明細）· 要修改餘額請切到「依幣別」或「表格」',
+            table: '輸入各銀行台幣活存、台幣定存與外幣餘額，外幣會依上方匯率折合台幣'
+        }[v];
+        if (v === 'table') renderBank();
+        calculateAll();
+        if (v === 'cur') renderBankByCur();
+    }
+
+    function toggleBankCur(code) {
+        bankExpanded.has(code) ? bankExpanded.delete(code) : bankExpanded.add(code);
+        renderBankByCur();
+    }
+
+    function renderBankByCur() {
+        const list = CURRENCIES.slice().sort((a, b) => toTwd(b.code, bankSums[b.code]) - toTwd(a.code, bankSums[a.code]));
+        let html = `<div class="coin-list-head"><span>項目</span><span>匯率 TWD</span><span>銀行分布</span><span>折合台幣</span><span>占比</span><span></span></div>`;
+        html += list.map(c => {
+            const m = CUR_META[c.code], open = bankExpanded.has(c.code);
+            const fields = BANKS.map((bank, bi) => {
+                const v = bankAmt(bank, c.code) || '';
+                return `<label class="ex-field"><span><i style="background:${bankColor(bi)}"></i>${bank}</span><input class="cell${v ? ' has-value' : ''}" type="number" step="any" value="${v}" placeholder="0" oninput="updateBank(${bi}, '${c.code}', this)"></label>`;
+            }).join('');
+            return `<div class="coin-row${open ? ' open' : ''}" id="brow-${c.code}">
+                <div class="coin-main" onclick="toggleBankCur('${c.code}')">
+                    <div class="coin-id"><span class="coin-icon" style="--c:${m.color}">${m.glyph}</span>
+                        <div style="min-width:0"><div class="coin-sym">${c.label}<span class="tag" style="background:var(--surface-3);color:var(--text-dim)">${m.tag}</span></div><div class="coin-sub" id="bq-${c.code}"></div></div></div>
+                    <div class="coin-price" id="bp-${c.code}"></div>
+                    <div class="coin-dist"><div class="dist-bar" id="bdb-${c.code}"></div><div class="dist-legend" id="bdl-${c.code}"></div></div>
+                    <div class="coin-val"><div class="v-twd" id="bt-${c.code}"></div><div class="v-usd" id="bu-${c.code}"></div></div>
+                    <div class="coin-pct" id="bpc-${c.code}"></div>
+                    ${CHEV}
+                </div>
+                <div class="coin-edit">${fields}</div>
+            </div>`;
+        }).join('');
+        document.getElementById('bv-cur').innerHTML = html;
+        updateBankFields();
+    }
+
+    function updateBankFields() {
+        CURRENCIES.forEach(c => {
+            const q = document.getElementById('bq-' + c.code);
+            if (!q) return;
+            const amt = bankSums[c.code] || 0, twd = toTwd(c.code, amt);
+            document.getElementById('brow-' + c.code).classList.toggle('dim', !(amt > 0));
+            q.innerText = amt > 0 ? curAmtFmt(c.code, amt) : '無存款';
+            document.getElementById('bp-' + c.code).innerText = isTwdCode(c.code) ? '—' : fmt(curRate(c.code), 2, 4);
+            document.getElementById('bt-' + c.code).innerText = twd > 0 ? `NT$ ${fmt(twd, 0, 0)}` : '—';
+            document.getElementById('bu-' + c.code).innerText = twd > 0 ? `≈ US$ ${fmt(twd / usdRate())}` : '';
+            const pct = bankTotal > 0 ? twd / bankTotal * 100 : 0;
+            document.getElementById('bpc-' + c.code).innerHTML = twd > 0 ? `<span class="pct-wrap">${pct.toFixed(2)}%<span class="pct-bar"><i style="width:${Math.min(pct, 100)}%"></i></span></span>` : '';
+            const parts = BANKS.map((bank, bi) => ({ bank, bi, a: bankAmt(bank, c.code) })).filter(x => x.a > 0).sort((a, b) => b.a - a.a);
+            document.getElementById('bdb-' + c.code).innerHTML = parts.map(x => `<div style="width:${x.a / amt * 100}%;background:${bankColor(x.bi)}" title="${x.bank} ${curAmtFmt(c.code, x.a)}"></div>`).join('');
+            document.getElementById('bdl-' + c.code).innerHTML = parts.map(x => `<span><i style="background:${bankColor(x.bi)}"></i>${x.bank}<b>${x.a / amt * 100 < 1 ? '<1' : (x.a / amt * 100).toFixed(0)}%</b></span>`).join('');
+        });
+    }
+
+    function renderBankByBank() {
+        const list = BANKS.map((bank, bi) => {
+            const items = CURRENCIES.map(c => ({ c, a: bankAmt(bank, c.code), twd: toTwd(c.code, bankAmt(bank, c.code)) })).filter(x => x.a > 0).sort((a, b) => b.twd - a.twd);
+            return { bank, bi, items, total: items.reduce((s, x) => s + x.twd, 0) };
+        }).sort((a, b) => b.total - a.total);
+        document.getElementById('bv-bank').innerHTML = `<div class="ex-grid">${list.map(b => {
+            const pct = bankTotal > 0 ? b.total / bankTotal * 100 : 0;
+            return `<div class="ex-card${b.items.length ? '' : ' dim'}" style="--c:${bankColor(b.bi)}">
+                <div class="ex-head"><i></i>${esc(b.bank)}<span class="pct-pill">${pct.toFixed(1)}%</span>${BANKS.length > 1 ? `<button class="ex-del" title="移除此銀行" onclick="removeBank('${esc(b.bank).replace(/'/g, "\\'")}')">×</button>` : ''}</div>
+                <p class="card-value"><span class="currency">NT$</span>${fmt(b.total, 0, 0)}</p>
+                <p class="card-sub">≈ US$ ${fmt(b.total / usdRate())}</p>
+                ${b.items.length ? `<div class="ex-list">${b.items.map(x => `<div class="ex-item"><span class="coin-icon" style="--c:${CUR_META[x.c.code].color}">${CUR_META[x.c.code].glyph}</span><span class="nm">${x.c.label}<small>${CUR_META[x.c.code].tag}</small></span><span class="vl">${curAmtFmt(x.c.code, x.a)}<small>${isTwdCode(x.c.code) ? '' : '≈ NT$ ' + fmt(x.twd, 0, 0)}</small></span></div>`).join('')}</div>` : '<p class="card-sub" style="margin-top:14px;font-family:var(--sans)">沒有存款</p>'}
+            </div>`;
+        }).join('')}</div>`;
+    }
+
+    /* ===================== 股票 ===================== */
+    const BROKER_PALETTE = ['#f59e0b', '#60a5fa', '#34d399', '#a78bfa', '#f472b6', '#22d3ee', '#fb7185', '#facc15'];
+    const brokerColor = bi => BROKER_PALETTE[bi % BROKER_PALETTE.length];
+    const brokerIdx = s => Math.max(0, BROKERS.indexOf(s.broker));
+    let stockExpanded = new Set(), lastStockTotal = 0;
+
+    function renderStockSummaryCards() {
+        const grid = document.getElementById('stockSummaryGrid');
+        const splitCard = document.getElementById('mktSplitCard');
+        grid.querySelectorAll('.broker-summary-card').forEach(el => el.remove());
+        BROKERS.forEach((b, bi) => {
+            const card = document.createElement('div');
+            card.className = 'card broker-summary-card';
+            card.innerHTML = `
+                <p class="card-label"><span class="dot" style="background:${brokerColor(bi)}"></span>${esc(b)}證券<span id="brokerPct${bi}" class="pct-pill">0%</span></p>
+                <p class="card-value"><span class="currency">NT$</span><span id="brokerTotal${bi}">0</span></p>
+                <p id="brokerSub${bi}" class="card-sub">0 檔</p>
+            `;
+            grid.insertBefore(card, splitCard);
+        });
+    }
+
+    function addBroker() {
+        const raw = prompt('請輸入要新增的券商名稱（例如 富邦、元大、Firstrade，不用加「證券」兩字）：');
+        if (!raw) return;
+        const name = raw.trim().replace(/證券$/, '');
+        if (!name) return;
+        if (BROKERS.includes(name)) { showToast(`${name}證券 已經在清單裡了`); return; }
+        BROKERS.push(name);
+        settings.brokers = BROKERS;
+        renderStockSummaryCards();
+        if (settings.stockView === 'table') renderStocks();
+        if (settings.stockView === 'stock') renderStockByStock();
+        calculateAll();
+        showToast(`✓ 已新增券商：${name}證券`);
+    }
+
+    function removeBroker(name) {
+        if (BROKERS.length <= 1) { showToast('至少需保留一間券商'); return; }
+        const list = stocks.filter(s => s.broker === name);
+        const hasPos = list.some(s => (s.shares || 0) > 0 || s.code);
+        if (!confirm(hasPos ? `確定移除「${name}證券」？該券商底下的所有股票持倉也會一起刪除。` : `確定從清單移除「${name}證券」？`)) return;
+        BROKERS = BROKERS.filter(x => x !== name);
+        settings.brokers = BROKERS;
+        stocks = stocks.filter(s => s.broker !== name);
+        renderStockSummaryCards();
+        if (settings.stockView === 'table') renderStocks();
+        if (settings.stockView === 'stock') renderStockByStock();
+        calculateAll();
+        showToast(`已移除券商：${name}證券`);
+    }
+
+    // 將同一市場與代號的持倉合併為同一群組（若代號為空則各自獨立）
+    const stockGroupKey = s => s.code ? `${s.market}:${s.code}` : `id:${s.id}`;
+
+    function getStockGroups() {
+        const map = new Map();
+        stocks.forEach(s => {
+            const key = stockGroupKey(s);
+            if (!map.has(key)) {
+                map.set(key, {
+                    key,
+                    market: s.market,
+                    code: s.code,
+                    name: s.name || '',
+                    price: s.price || 0,
+                    src: s.src || '',
+                    err: !!s.err,
+                    pending: !!s.pending,
+                    items: []
+                });
+            }
+            const g = map.get(key);
+            g.items.push(s);
+            if (s.name && (!g.name || g.name === g.code)) g.name = s.name;
+            if (s.price > 0) g.price = s.price;
+            if (s.src === 'manual') g.src = 'manual';
+            else if (s.src && !g.src) g.src = s.src;
+            if (s.pending) g.pending = true;
+            if (s.err) g.err = true;
+        });
+        return Array.from(map.values());
+    }
+
+    function setStockView(v) {
+        settings.stockView = v;
+        document.querySelectorAll('#stockSeg button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+        ['stock', 'broker', 'table'].forEach(k => document.getElementById('sv-' + k).classList.toggle('active', k === v));
+        document.getElementById('stockHint').innerText = {
+            stock: '點任一股票展開，輸入各券商的股數 · 同代號股票會自動合併統計 · 點擊價格可手動修改',
+            broker: '各券商的股票持倉分布 · 要新增或修改請切到「依股票」或「表格」',
+            table: '台股輸入代號（如 2330、0050），價格為最近一個交易日收盤價 · 現價可手動修改'
+        }[v];
+        if (v === 'table') renderStocks();
+        calculateAll();
+        if (v === 'stock') renderStockByStock();
+    }
+
+    function toggleStockGroup(key) {
+        stockExpanded.has(key) ? stockExpanded.delete(key) : stockExpanded.add(key);
+        renderStockByStock();
+    }
+
+    function addStock(broker) {
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        stocks.push({ id, broker: broker || BROKERS[0], market: 'TW', code: '', name: '', shares: 0, price: 0, src: '' });
+        if (settings.stockView === 'table') {
+            renderStocks();
+            calculateAll();
+            const inputs = document.querySelectorAll(`#stockBody input.code-input[data-broker="${broker || BROKERS[0]}"]`);
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        } else {
+            const key = `id:${id}`;
+            stockExpanded.add(key);
+            setStockView('stock');
+            calculateAll();
+            const inp = document.querySelector(`[data-skey="${CSS.escape(key)}"] input.code-input`);
+            if (inp) inp.focus();
+        }
+    }
+
+    function removeStock(id) {
+        stocks = stocks.filter(s => s.id !== id);
+        if (settings.stockView === 'table') renderStocks();
+        calculateAll();
+        if (settings.stockView === 'stock') renderStockByStock();
+    }
+
+    function removeStockGroup(key) {
+        const g = getStockGroups().find(x => x.key === key);
+        if (!g) return;
+        const totalShares = g.items.reduce((sum, s) => sum + (s.shares || 0), 0);
+        const label = g.code || '此未命名股票';
+        if (!confirm(totalShares > 0 ? `確定移除 ${label}？目前持有的 ${qtyFmt(totalShares)} 股也會一起刪除。` : `確定移除 ${label}？`)) return;
+        const ids = new Set(g.items.map(s => s.id));
+        stocks = stocks.filter(s => !ids.has(s.id));
+        stockExpanded.delete(key);
+        if (settings.stockView === 'table') renderStocks();
+        calculateAll();
+        if (settings.stockView === 'stock') renderStockByStock();
+        showToast(`已移除 ${label}`);
+    }
+
+    function setStock(id, field, value) {
+        const s = stocks.find(x => x.id === id);
+        if (!s) return;
+        if (field === 'broker') s.broker = value;
+        else if (field === 'code') { s.code = value.trim().toUpperCase(); s.name = ''; s.src = ''; s.err = false; s.pending = !!s.code; }
+        else if (field === 'market') { s.market = value; s.name = ''; s.src = ''; s.err = false; s.pending = !!s.code; }
+        else if (field === 'shares') s.shares = parseFloat(value) || 0;
+        else if (field === 'price') { s.price = parseFloat(value) || 0; s.src = 'manual'; s.err = false; }
+        calculateAll();
+    }
+
+    // 在「依股票」展開列中更新某券商的股數（自動建立或更新對應券商列）
+    function updateGroupBrokerShares(key, broker, el) {
+        const val = parseFloat(el.value) || 0;
+        el.classList.toggle('has-value', !!val);
+        const g = getStockGroups().find(x => x.key === key);
+        if (!g) return;
+        const matches = g.items.filter(s => s.broker === broker);
+        if (matches.length > 0) {
+            matches[0].shares = val;
+            for (let i = 1; i < matches.length; i++) matches[i].shares = 0;
+            // 若該筆為 0 且同群組還有其他券商有持倉，清掉多餘的 0 股紀錄保持表格乾淨
+            if (val === 0 && g.items.length > 1) {
+                const idx = stocks.findIndex(s => s.id === matches[0].id);
+                if (idx !== -1) stocks.splice(idx, 1);
+            }
+        } else if (val > 0) {
+            stocks.push({
+                id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                broker,
+                market: g.market,
+                code: g.code,
+                name: g.name,
+                shares: val,
+                price: g.price,
+                src: g.src
+            });
+        }
+        calculateAll();
+    }
+
+    // 更新整個群組的市場或代號（同步套用到該群組內所有券商持倉）
+    function updateGroupMeta(oldKey, field, value) {
+        const g = getStockGroups().find(x => x.key === oldKey);
+        if (!g) return;
+        const cleanVal = field === 'code' ? value.trim().toUpperCase() : value;
+        g.items.forEach(s => {
+            if (field === 'code') { s.code = cleanVal; s.name = ''; s.src = ''; s.err = false; s.pending = !!cleanVal; }
+            else if (field === 'market') { s.market = cleanVal; s.name = ''; s.src = ''; s.err = false; s.pending = !!s.code; }
+        });
+        const newKey = stockGroupKey(g.items[0]);
+        if (stockExpanded.has(oldKey)) {
+            stockExpanded.delete(oldKey);
+            stockExpanded.add(newKey);
+        }
+        renderStockByStock();
+        fetchStockPrices();
+    }
+
+    function manualSetGroupStockPrice(key) {
+        const g = getStockGroups().find(x => x.key === key);
+        if (!g) return;
+        const unit = g.market === 'US' ? 'USD' : 'TWD';
+        const newPrice = prompt(`請輸入 ${g.code || '此股票'} 的手動價格 (${unit}):`, g.price || 0);
+        if (newPrice !== null) {
+            const p = parseFloat(newPrice) || 0;
+            g.items.forEach(s => { s.price = p; s.src = 'manual'; s.err = false; });
+            calculateAll();
+        }
+    }
+
+    function setFinnhubKey(v) { settings.finnhubKey = v.trim(); persist(); }
+
+    function stockRowHtml(s) {
+        return `
+            <tr>
+                <td class="row-label" style="padding:0 4px"><input class="cell left code-input${s.code ? ' has-value' : ''}" data-broker="${esc(s.broker)}" value="${esc(s.code)}" placeholder="輸入代號" onchange="setStock('${s.id}','code',this.value); fetchStockPrices()"></td>
+                <td class="name-cell" id="sn-${s.id}"></td>
+                <td class="left"><select class="cell" onchange="setStock('${s.id}','market',this.value); fetchStockPrices()">
+                    <option value="TW"${s.market === 'TW' ? ' selected' : ''}>台股</option>
+                    <option value="US"${s.market === 'US' ? ' selected' : ''}>美股</option>
+                </select></td>
+                <td><input class="cell${s.shares ? ' has-value' : ''}" type="number" step="any" value="${s.shares || ''}" placeholder="—" oninput="setStock('${s.id}','shares',this.value); this.classList.toggle('has-value', !!this.value)"></td>
+                <td><input class="cell has-value" id="sp-${s.id}" type="number" step="any" value="${s.price || ''}" placeholder="—" oninput="setStock('${s.id}','price',this.value)"></td>
+                <td class="pad f-usd" id="sv-${s.id}">—</td>
+                <td class="pad f-twd" id="st-${s.id}">—</td>
+                <td class="pad f-pct" id="spct-${s.id}">—</td>
+                <td class="pad" style="text-align:center"><button class="del-btn" title="刪除" onclick="removeStock('${s.id}')">×</button></td>
+            </tr>`;
+    }
+
+    function renderStocks() {
+        let html = '';
+        BROKERS.forEach((b, bi) => {
+            const list = stocks.filter(s => brokerIdx(s) === bi);
+            html += `<tr class="group-row">
+                <td class="row-label" style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span><span class="g-dot" style="background:${brokerColor(bi)}"></span>${esc(b)}證券</span>${BROKERS.length > 1 ? `<button class="del-btn" title="移除券商" onclick="removeBroker('${esc(b).replace(/'/g, "\\'")}')">×</button>` : ''}</td>
+                <td class="left" colspan="5"><span class="hint" id="bk-count-${bi}">${list.length} 檔</span></td>
+                <td class="f-twd" id="bk-total-${bi}">—</td>
+                <td class="f-pct" id="bk-pct-${bi}">—</td>
+                <td style="text-align:center"><button class="add-btn" onclick="addStock('${b}')">＋ 新增</button></td>
+            </tr>`;
+            html += list.length ? list.map(stockRowHtml).join('') : `<tr class="empty-row"><td colspan="9">還沒有${b}的股票，點右邊「＋ 新增」</td></tr>`;
+        });
+        document.getElementById('stockBody').innerHTML = html;
+    }
+
+    function renderStockByStock() {
+        const el = document.getElementById('sv-stock');
+        const rate = usdRate();
+        const groups = getStockGroups().sort((a, b) => {
+            const openA = stockExpanded.has(a.key) && !a.code ? 1 : 0;
+            const openB = stockExpanded.has(b.key) && !b.code ? 1 : 0;
+            if (openA !== openB) return openA - openB;
+            const sharesA = a.items.reduce((sum, s) => sum + (s.shares || 0), 0);
+            const sharesB = b.items.reduce((sum, s) => sum + (s.shares || 0), 0);
+            const valA = sharesA * a.price * (a.market === 'US' ? rate : 1);
+            const valB = sharesB * b.price * (b.market === 'US' ? rate : 1);
+            return valB - valA;
+        });
+
+        let html = `<div class="coin-list-head"><span>股票</span><span>現價</span><span>券商分布</span><span>市值</span><span>占比</span><span></span></div>`;
+        if (!groups.length) {
+            html += '<div class="coin-empty">還沒有股票持倉，點擊上方「＋ 新增股票」開始輸入</div>';
+        } else {
+            html += groups.map((g, idx) => {
+                const open = stockExpanded.has(g.key);
+                const mColor = g.market === 'US' ? '#22d3ee' : '#f472b6';
+                const glyph = g.code ? g.code.slice(0, 2) : '股';
+                const kAttr = esc(g.key);
+                const brokerFields = BROKERS.map((b, bi) => {
+                    const bShares = g.items.filter(s => s.broker === b).reduce((sum, s) => sum + (s.shares || 0), 0);
+                    const v = bShares || '';
+                    const bEsc = esc(b).replace(/'/g, "\\'");
+                    return `<label class="ex-field"><span><i style="background:${brokerColor(bi)}"></i>${esc(b)}證券 (股)</span>
+                        <input class="cell${v ? ' has-value' : ''}" type="number" step="any" value="${v}" placeholder="0" oninput="updateGroupBrokerShares('${kAttr}', '${bEsc}', this)">
+                    </label>`;
+                }).join('');
+
+                return `<div class="coin-row${open ? ' open' : ''}" data-skey="${kAttr}" id="sgrp-${idx}">
+                    <div class="coin-main" onclick="toggleStockGroup('${kAttr}')">
+                        <div class="coin-id">
+                            <span class="coin-icon" style="--c:${mColor}">${esc(glyph)}</span>
+                            <div style="min-width:0">
+                                <div class="coin-sym" data-role="sym"></div>
+                                <div class="coin-sub" data-role="sub"></div>
+                            </div>
+                        </div>
+                        <div class="coin-price"><span class="price-editable" data-role="price" title="點擊可手動修改價格" onclick="event.stopPropagation(); manualSetGroupStockPrice('${kAttr}')"></span></div>
+                        <div class="coin-dist">
+                            <div class="dist-bar" data-role="dbar"></div>
+                            <div class="dist-legend" data-role="dleg"></div>
+                        </div>
+                        <div class="coin-val">
+                            <div class="v-twd" data-role="twd"></div>
+                            <div class="v-usd" data-role="nat"></div>
+                        </div>
+                        <div class="coin-pct" data-role="pct"></div>
+                        ${CHEV}
+                    </div>
+                    <div class="stock-edit">
+                        ${brokerFields}
+                        <label class="ex-field"><span>市場</span>
+                            <select class="cell" onchange="updateGroupMeta('${kAttr}', 'market', this.value)">
+                                <option value="TW"${g.market === 'TW' ? ' selected' : ''}>台股</option>
+                                <option value="US"${g.market === 'US' ? ' selected' : ''}>美股</option>
+                            </select>
+                        </label>
+                        <label class="ex-field"><span>代號</span>
+                            <input class="cell left code-input${g.code ? ' has-value' : ''}" value="${esc(g.code)}" placeholder="如 2330 / NVDA" onchange="updateGroupMeta('${kAttr}', 'code', this.value)">
+                        </label>
+                        <div class="coin-tools">
+                            <span class="hint" data-role="src"></span>
+                            <button class="link-danger" onclick="removeStockGroup('${kAttr}')">移除此股票</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        el.innerHTML = html;
+        updateStockCardFields();
+    }
+
+    function updateStockCardFields() {
+        const rate = usdRate();
+        const pctHtml = pct => `<span class="pct-wrap">${pct.toFixed(2)}%<span class="pct-bar"><i style="width:${Math.min(pct, 100)}%"></i></span></span>`;
+        const groups = getStockGroups();
+        const groupMap = new Map(groups.map(g => [g.key, g]));
+
+        document.querySelectorAll('#sv-stock .coin-row').forEach(rowEl => {
+            const key = rowEl.dataset.skey;
+            const g = groupMap.get(key);
+            if (!g) return;
+
+            const totalShares = g.items.reduce((sum, s) => sum + (s.shares || 0), 0);
+            const native = totalShares * (g.price || 0);
+            const twd = g.market === 'US' ? native * rate : native;
+            const held = native > 0;
+
+            rowEl.classList.toggle('dim', !held && !stockExpanded.has(key));
+
+            const mTag = g.market === 'US'
+                ? '<span class="tag" style="background:rgba(34,211,238,.12);color:#22d3ee">美股</span>'
+                : '<span class="tag" style="background:rgba(244,114,182,.12);color:#f472b6">台股</span>';
+            let statusTag = '';
+            if (g.pending) statusTag = '<span class="src">抓取中…</span>';
+            else if (g.err) statusTag = '<span class="src err">抓不到價格</span>';
+            else if (g.src === 'manual') statusTag = '<span class="src manual">手動</span>';
+
+            const title = g.code ? (g.name && g.name !== g.code ? `${esc(g.code)} ${esc(g.name)}` : esc(g.code)) : '<span style="color:var(--text-faint)">未設定代號</span>';
+            rowEl.querySelector('[data-role="sym"]').innerHTML = title + mTag + statusTag;
+            rowEl.querySelector('[data-role="sub"]').innerText = totalShares > 0 ? `${qtyFmt(totalShares)} 股` : '未持有';
+
+            const curPrefix = g.market === 'US' ? 'US$ ' : 'NT$ ';
+            rowEl.querySelector('[data-role="price"]').innerText = g.price > 0 ? curPrefix + fmt(g.price, 2, g.price < 1 ? 4 : 2) : '—';
+
+            // 券商分布長條與圖例（仿照加密貨幣交易所分布，並顯示股數與占比）
+            const parts = BROKERS.map((b, bi) => ({
+                b,
+                bi,
+                sh: g.items.filter(s => s.broker === b).reduce((sum, s) => sum + (s.shares || 0), 0)
+            })).filter(x => x.sh > 0).sort((a, b) => b.sh - a.sh);
+
+            rowEl.querySelector('[data-role="dbar"]').innerHTML = totalShares > 0
+                ? parts.map(x => `<div style="width:${x.sh / totalShares * 100}%;background:${brokerColor(x.bi)}" title="${x.b}證券 ${qtyFmt(x.sh)} 股"></div>`).join('')
+                : '';
+            rowEl.querySelector('[data-role="dleg"]').innerHTML = totalShares > 0
+                ? parts.map(x => {
+                    const p = x.sh / totalShares * 100;
+                    const pStr = p < 1 ? '<1%' : p.toFixed(1).replace(/\.0$/, '') + '%';
+                    return `<span><i style="background:${brokerColor(x.bi)}"></i>${x.b}證券<small>${qtyFmt(x.sh)} 股</small><b>${pStr}</b></span>`;
+                }).join('')
+                : '';
+
+            rowEl.querySelector('[data-role="twd"]').innerText = twd > 0 ? `NT$ ${fmt(twd, 0, 0)}` : '—';
+            rowEl.querySelector('[data-role="nat"]').innerText = (g.market === 'US' && native > 0) ? `≈ US$ ${fmt(native)}` : '';
+
+            const pct = lastStockTotal > 0 ? twd / lastStockTotal * 100 : 0;
+            rowEl.querySelector('[data-role="pct"]').innerHTML = twd > 0 ? pctHtml(pct) : '';
+
+            const srcEl = rowEl.querySelector('[data-role="src"]');
+            if (srcEl) {
+                if (g.pending) srcEl.innerText = '正在抓取報價…';
+                else if (g.err) srcEl.innerText = '無法自動取得報價，點上方現價可手動修改';
+                else if (g.src === 'manual') srcEl.innerText = '目前使用手動設定價格 · 點現價可修改';
+                else if (g.src) srcEl.innerText = `報價來源：${g.src} · 點現價可手動修改`;
+                else srcEl.innerText = '輸入代號後自動抓取最近收盤價';
+            }
+        });
+    }
+
+    function renderStockByBroker() {
+        const rate = usdRate();
+        const list = BROKERS.map((b, bi) => {
+            const items = stocks.filter(s => brokerIdx(s) === bi && ((s.shares || 0) > 0 || s.code))
+                .map(s => {
+                    const native = (s.shares || 0) * (s.price || 0);
+                    const twd = s.market === 'US' ? native * rate : native;
+                    return { s, native, twd };
+                })
+                .sort((a, b) => b.twd - a.twd);
+            return { b, bi, items, total: items.reduce((sum, x) => sum + x.twd, 0) };
+        }).sort((a, b) => b.total - a.total);
+
+        document.getElementById('sv-broker').innerHTML = `<div class="ex-grid">${list.map(bk => {
+            const pct = lastStockTotal > 0 ? bk.total / lastStockTotal * 100 : 0;
+            return `<div class="ex-card${bk.items.length ? '' : ' dim'}" style="--c:${brokerColor(bk.bi)}">
+                <div class="ex-head"><i></i>${esc(bk.b)}證券<span class="pct-pill">${pct.toFixed(1)}%</span>${BROKERS.length > 1 ? `<button class="ex-del" title="移除此券商" onclick="removeBroker('${esc(bk.b).replace(/'/g, "\\'")}')">×</button>` : ''}</div>
+                <p class="card-value"><span class="currency">NT$</span>${fmt(bk.total, 0, 0)}</p>
+                <p class="card-sub">≈ US$ ${fmt(bk.total / rate)}</p>
+                ${bk.items.length ? `<div class="ex-list">${bk.items.map(x => {
+                    const mColor = x.s.market === 'US' ? '#22d3ee' : '#f472b6';
+                    const glyph = x.s.code ? x.s.code.slice(0, 2) : '股';
+                    const label = x.s.code ? (x.s.name && x.s.name !== x.s.code ? `${esc(x.s.code)} ${esc(x.s.name)}` : esc(x.s.code)) : '未命名';
+                    return `<div class="ex-item">
+                        <span class="coin-icon" style="--c:${mColor}">${esc(glyph)}</span>
+                        <span class="nm">${label}<small>${qtyFmt(x.s.shares || 0)} 股</small></span>
+                        <span class="vl">NT$ ${fmt(x.twd, 0, 0)}<small>${x.s.market === 'US' ? 'US$ ' + fmt(x.native) : ''}</small></span>
+                    </div>`;
+                }).join('')}</div>` : '<p class="card-sub" style="margin-top:14px;font-family:var(--sans)">沒有持倉</p>'}
+            </div>`;
+        }).join('')}</div>`;
+    }
+
+    function calcStocks() {
+        const rate = usdRate();
+        const bk = BROKERS.map(() => ({ twd: 0, tw: 0, us: 0, n: 0 }));
+        let tw = 0, usUsd = 0;
+        const vals = stocks.map(s => {
+            const native = (s.shares || 0) * (s.price || 0);
+            const twd = s.market === 'US' ? native * rate : native;
+            const b = bk[brokerIdx(s)];
+            b.twd += twd; if (s.code) b.n++;
+            if (s.market === 'US') { usUsd += native; b.us += native; } else { tw += native; b.tw += native; }
+            return { s, native, twd };
+        });
+        const total = tw + usUsd * rate;
+        lastStockTotal = total;
+        const pctHtml = pct => `<span class="pct-wrap">${pct.toFixed(2)}%<span class="pct-bar"><i style="width:${Math.min(pct, 100)}%"></i></span></span>`;
+
+        vals.forEach(({ s, native, twd }) => {
+            const nameEl = document.getElementById('sn-' + s.id);
+            if (!nameEl) return;
+            let tag = '';
+            if (s.pending) tag = '<span class="src">抓取中…</span>';
+            else if (s.err) tag = '<span class="src err">抓不到價格</span>';
+            else if (s.src === 'manual') tag = '<span class="src manual">手動</span>';
+            else if (s.src) tag = `<span class="src">${esc(s.src)}</span>`;
+            nameEl.innerHTML = (s.name ? esc(s.name) : '<span style="color:var(--text-faint)">—</span>') + tag;
+            const priceEl = document.getElementById('sp-' + s.id);
+            if (priceEl && document.activeElement !== priceEl) priceEl.value = s.price || '';
+            document.getElementById('sv-' + s.id).innerHTML = native > 0 ? (s.market === 'US' ? 'US$ ' : 'NT$ ') + fmt(native, 0, 2) : '<span class="zero">—</span>';
+            document.getElementById('st-' + s.id).innerHTML = twd > 0 ? fmt(twd, 0, 0) : '<span class="zero">—</span>';
+            document.getElementById('spct-' + s.id).innerHTML = twd > 0 && total > 0 ? pctHtml(twd / total * 100) : '<span class="zero">—</span>';
+        });
+
+        bk.forEach((b, bi) => {
+            const pct = total > 0 ? b.twd / total * 100 : 0;
+            const t = document.getElementById('bk-total-' + bi);
+            if (t) {
+                t.innerHTML = b.twd > 0 ? fmt(b.twd, 0, 0) : '<span class="zero">—</span>';
+                document.getElementById('bk-pct-' + bi).innerHTML = b.twd > 0 ? pctHtml(pct) : '<span class="zero">—</span>';
+                document.getElementById('bk-count-' + bi).innerText = `${b.n} 檔`;
+            }
+            document.getElementById('brokerTotal' + bi).innerText = fmt(b.twd, 0, 0);
+            document.getElementById('brokerPct' + bi).innerText = pct.toFixed(1) + '%';
+            const parts = [`${b.n} 檔`];
+            if (b.tw > 0) parts.push(`台股 NT$ ${fmt(b.tw, 0, 0)}`);
+            if (b.us > 0) parts.push(`美股 US$ ${fmt(b.us, 0, 2)}`);
+            document.getElementById('brokerSub' + bi).innerText = parts.join(' · ');
+        });
+
+        const twPct = total > 0 ? tw / total * 100 : 0;
+        document.getElementById('twPctVal').innerText = twPct.toFixed(1) + '%';
+        document.getElementById('usPctVal').innerText = `美股 ${(total > 0 ? 100 - twPct : 0).toFixed(1)}%`;
+        document.getElementById('mktRing').style.strokeDashoffset = 2 * Math.PI * 27 * (1 - twPct / 100);
+        document.getElementById('mktTrack').style.stroke = usUsd > 0 ? '#22d3ee' : '';
+        document.getElementById('twAmt').innerText = `NT$ ${fmt(tw, 0, 0)}`;
+        document.getElementById('usAmt').innerText = `US$ ${fmt(usUsd)}`;
+
+        updateStockCardFields();
+        if (settings.stockView === 'broker') renderStockByBroker();
+        return total;
+    }
+
+    // 先直接連線，被瀏覽器擋掉（CORS）時改走公開代理
+    async function getJson(url) {
+        const r = await fetch(url, { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }
+    async function getJsonAny(url) {
+        try { return await getJson(url); }
+        catch (e) {
+            console.warn('直接連線失敗，改用代理：', url, e);
+            return await getJson('https://api.allorigins.win/raw?url=' + encodeURIComponent(url));
+        }
+    }
+
+    async function fetchTwPrices(codes) {
+        const map = {};
+        // 1. 證交所（上市、ETF）
+        try {
+            const data = await getJsonAny('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL');
+            data.forEach(x => { const p = parseFloat(String(x.ClosingPrice).replace(/,/g, '')); if (p) map[x.Code] = { price: p, name: x.Name, src: '證交所' }; });
+        } catch (e) { console.warn('證交所抓取失敗', e); }
+
+        // 2. 櫃買中心（上櫃）
+        if (codes.some(c => !map[c])) {
+            try {
+                const data = await getJsonAny('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes');
+                data.forEach(x => { const p = parseFloat(String(x.Close).replace(/,/g, '')); if (p && !map[x.SecuritiesCompanyCode]) map[x.SecuritiesCompanyCode] = { price: p, name: x.CompanyName, src: '櫃買' }; });
+            } catch (e) { console.warn('櫃買中心抓取失敗', e); }
+        }
+
+        // 3. FinMind（逐檔備援）
+        const start = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+        for (const c of codes.filter(c => !map[c])) {
+            try {
+                const d = await getJson(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(c)}&start_date=${start}`);
+                const rows = (d && d.data) || [];
+                const last = rows[rows.length - 1];
+                if (last && last.close) map[c] = { price: last.close, name: '', src: 'FinMind' };
+            } catch (e) { console.warn('FinMind 抓取失敗', c, e); }
+        }
+        return map;
+    }
+
+    async function fetchStockPrices() {
+        const twList = stocks.filter(s => s.market === 'TW' && s.code);
+        const usList = stocks.filter(s => s.market === 'US' && s.code);
+        let ok = true;
+        [...twList, ...usList].forEach(s => { if (s.src !== 'manual') s.pending = true; });
+        calcStocks();
+
+        if (twList.length) {
+            const map = await fetchTwPrices([...new Set(twList.map(s => s.code))]);
+            twList.forEach(s => {
+                s.pending = false;
+                const m = map[s.code];
+                if (m) {
+                    if (m.name) s.name = m.name; else if (!s.name) s.name = s.code;
+                    if (s.src !== 'manual') { s.price = m.price; s.src = m.src; }
+                    s.err = false;
+                } else if (s.src !== 'manual') { s.err = true; ok = false; }
+            });
+        }
+
+        for (const s of usList) {
+            s.pending = false;
+            s.name = s.name || s.code;
+            if (s.src === 'manual') continue;
+            let got = false;
+            if (settings.finnhubKey) {
+                try {
+                    const d = await getJson(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s.code)}&token=${encodeURIComponent(settings.finnhubKey)}`);
+                    if (d && d.c) { s.price = d.c; s.src = 'Finnhub'; got = true; }
+                } catch (e) { console.warn('Finnhub 抓取失敗', s.code, e); }
+            }
+            if (!got && ONDO_MAP[s.code] && prices[ONDO_MAP[s.code]]) { s.price = prices[ONDO_MAP[s.code]]; s.src = 'Ondo'; got = true; }
+            s.err = !got;
+            if (!got) ok = false;
+        }
+
+        calculateAll();
+        return ok;
+    }
+
+    /* ===================== 價格更新 ===================== */
+    async function updatePrices() {
+        const timeSpan = document.getElementById('updateTime'), btn = document.getElementById('refreshBtn'), dot = document.getElementById('liveDot');
+        timeSpan.innerText = '更新中...';
+        btn.classList.add('spinning'); dot.classList.add('loading');
+        let ok = true;
+
+        try {
+            const ids = COINS.filter(c => !c.manual).map(c => c.id).join(',');
+            const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`);
+            const d = await r.json();
+            COINS.filter(c => !c.manual).forEach(coin => {
+                if (d[coin.id] && d[coin.id].usd) prices[coin.id] = d[coin.id].usd;
+                else if (!prices[coin.id]) prices[coin.id] = coin.defaultPrice || 0;
+            });
+        } catch (e) { ok = false; console.warn('CoinGecko API 抓取失敗', e); }
+
+        try {
+            const r = await fetch('https://open.er-api.com/v6/latest/USD');
+            const d = await r.json();
+            if (d && d.rates && d.rates.TWD) {
+                document.getElementById('twdRate').value = d.rates.TWD.toFixed(2);
+                if (d.rates.JPY) document.getElementById('jpyRate').value = (d.rates.TWD / d.rates.JPY).toFixed(4);
+            }
+        } catch (e) { ok = false; console.warn('匯率 API 抓取失敗', e); }
+
+        const stockOk = await fetchStockPrices();
+
+        btn.classList.remove('spinning'); dot.classList.remove('loading');
+        if (settings.cryptoView === 'coin') renderCoinView();
+        if (settings.stockView === 'stock') renderStockByStock();
+        timeSpan.innerText = (ok && stockOk) ? new Date().toLocaleTimeString() : `${new Date().toLocaleTimeString()}（部分價格抓取失敗，可手動修改）`;
+        calculateAll();
+    }
+
+    /* ===================== 總計 ===================== */
+    function calculateAll() {
+        totals.crypto = calcCrypto();
+        totals.bank = calcBank();
+        totals.stock = calcStocks();
+        const all = totals.crypto + totals.bank + totals.stock;
+
+        document.getElementById('allTotalTwd').innerText = fmt(all, 0, 0);
+        document.getElementById('allTotalUsd').innerText = `≈ US$ ${fmt(all / usdRate())}`;
+        [['Crypto', 'crypto'], ['Bank', 'bank'], ['Stock', 'stock']].forEach(([k, key]) => {
+            document.getElementById('cat' + k).innerText = fmt(totals[key], 0, 0);
+            document.getElementById('catPct' + k).innerText = all > 0 ? (totals[key] / all * 100).toFixed(1) + '%' : '0%';
+        });
+        document.getElementById('catBar').innerHTML = all > 0
+            ? [['crypto', 'var(--c-crypto)'], ['bank', 'var(--c-bank)'], ['stock', 'var(--c-stock)']]
+                .filter(([k]) => totals[k] > 0)
+                .map(([k, c]) => `<div style="width:${totals[k] / all * 100}%;background:${c}"></div>`).join('')
+            : '';
+        persist();
+    }
+
+    function saveData() { persist(); showToast('✓ 所有資料已儲存到瀏覽器'); }
+
+    let toastTimer;
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg; t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    /* ===================== 匯出 / 匯入 ===================== */
+    const BACKUP_KEYS = [KEY_CRYPTO, KEY_BANK, KEY_STOCK, KEY_SETTINGS];
+    function exportData() {
+        persist();
+        const data = {};
+        BACKUP_KEYS.forEach(k => data[k] = load(k, null));
+        if (data[KEY_SETTINGS]) delete data[KEY_SETTINGS].finnhubKey;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+        a.download = 'asset-backup-' + new Date().toLocaleDateString('sv') + '.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    async function importData(input) {
+        const file = input.files[0];
+        input.value = '';
+        if (!file) return;
+        try {
+            const data = JSON.parse(await file.text());
+            if (!BACKUP_KEYS.every(k => k in data)) throw new Error('format');
+            if (!confirm('匯入會覆蓋這台電腦目前的資料，確定嗎？')) return;
+            const key = settings.finnhubKey;
+            if (data[KEY_SETTINGS]) data[KEY_SETTINGS].finnhubKey = key;
+            BACKUP_KEYS.forEach(k => { if (data[k] !== null) localStorage.setItem(k, JSON.stringify(data[k])); });
+            location.reload();
+        } catch (e) { showToast('匯入失敗：不是有效的備份檔'); }
+    }
+
+    init();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(() => {
+    const config = {
+        apiKey: "AIzaSyBk9xRGmOo1LP7vKi-S3NSjvs24TeBvZ40",
+        authDomain: "cash-6422f.firebaseapp.com",
+        projectId: "cash-6422f",
+        storageBucket: "cash-6422f.firebasestorage.app",
+        messagingSenderId: "106297955827",
+        appId: "1:106297955827:web:2f289c6468d25d9ec92e86"
+    };
+    const state = t => document.getElementById('syncState').textContent = t;
+    if (!window.firebase) { state('雲端元件載入失敗'); window.toggleLogin = () => showToast('雲端元件載入失敗，請檢查網路'); return; }
+    firebase.initializeApp(config);
+    const auth = firebase.auth(), db = firebase.firestore();
+    const SYNCED = 'cloudLastSynced', KEYS = [KEY_CRYPTO, KEY_BANK, KEY_STOCK, KEY_SETTINGS];
+    let ref = null, unsubscribe = null, ready = false, timer = null;
+
+    const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+        : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
+        : JSON.stringify(v);
+    function snapshotLocal() {
+        const data = {};
+        KEYS.forEach(k => data[k] = load(k, null));
+        if (data[KEY_SETTINGS]) { delete data[KEY_SETTINGS].finnhubKey; delete data[KEY_SETTINGS].tab; }
+        return stable(data);
+    }
+    const isEmpty = () => [KEY_CRYPTO, KEY_BANK, KEY_STOCK].every(k => Object.keys(load(k, {}) || {}).length === 0);
+    function applyRemote(json) {
+        const data = JSON.parse(json), mine = load(KEY_SETTINGS, {});
+        data[KEY_SETTINGS] = Object.assign({}, data[KEY_SETTINGS], { finnhubKey: mine.finnhubKey || '', tab: mine.tab || 'crypto' });
+        localStorage.setItem('cloudBackupBeforeSync', snapshotLocal());
+        KEYS.forEach(k => data[k] === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(data[k])));
+        localStorage.setItem(SYNCED, json);
+        location.reload();
+    }
+    async function push() {
+        if (!ref || !ready) return;
+        const json = snapshotLocal();
+        if (json === localStorage.getItem(SYNCED)) { state('已同步'); return; }
+        state('同步中…');
+        try {
+            await ref.set({ json, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+            localStorage.setItem(SYNCED, json); state('已同步');
+        } catch (e) { state('同步失敗：' + e.code); }
+    }
+    const originalPersist = persist;
+    persist = function () { originalPersist.apply(this, arguments); clearTimeout(timer); timer = setTimeout(push, 800); };
+
+    function onRemote(doc) {
+        if (doc.metadata.hasPendingWrites) return;
+        if (doc.metadata.fromCache && !doc.exists) return;
+        const local = snapshotLocal(), synced = localStorage.getItem(SYNCED);
+        if (!doc.exists) { ready = true; push(); return; }
+        const remote = doc.data().json;
+        if (remote === local) { localStorage.setItem(SYNCED, remote); ready = true; state('已同步'); return; }
+        if (isEmpty() && synced === null || local === synced) return applyRemote(remote);
+        if (remote === synced) { ready = true; push(); return; }
+        if (confirm('雲端和這台電腦的資料不一樣。\n\n確定：使用雲端資料\n取消：用這台電腦的資料覆蓋雲端')) return applyRemote(remote);
+        ready = true; push();
+    }
+
+    auth.onAuthStateChanged(user => {
+        if (unsubscribe) unsubscribe();
+        ready = false; ref = null; unsubscribe = null;
+        document.getElementById('loginBtn').textContent = user ? '登出' : 'Google 登入';
+        if (!user) { state('尚未登入'); return; }
+        state('讀取雲端…');
+        ref = db.doc('users/' + user.uid + '/app/data');
+        unsubscribe = ref.onSnapshot({ includeMetadataChanges: true }, onRemote, e => state('讀取失敗：' + e.code));
+    });
+    window.toggleLogin = () => auth.currentUser ? auth.signOut()
+        : auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => showToast('登入失敗：' + e.code));
+})();
+</script>
+</body>
+</html>
