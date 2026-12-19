@@ -1,0 +1,552 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>加班時數表</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: one wide ledger table (dates down, weekday/holiday bands across, multiplier row on top, converted-hours row at the bottom) with a small summary block beside it; stacks on phones. */
+:root{
+  --bg:#fbfaf8; --fg:#2b2622; --muted:#7b726b; --line:#cdc5bd;
+  --wk:#fde4d9; --wk-head:#f8cfbd; --hd:#fdf0c9; --hd-head:#f6e09a;
+  --cell:#ffffff; --accent:#b4472a; --good:#1d6b4f; --today:#1d6b4f;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1b1816; --fg:#efe9e3; --muted:#a39a92; --line:#4c443d;
+    --wk:#3f2a23; --wk-head:#5a382c; --hd:#3b3318; --hd-head:#574a1c;
+    --cell:#24201d; --accent:#f08a68; --good:#6fd0a6; --today:#6fd0a6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1b1816; --fg:#efe9e3; --muted:#a39a92; --line:#4c443d;
+  --wk:#3f2a23; --wk-head:#5a382c; --hd:#3b3318; --hd-head:#574a1c;
+  --cell:#24201d; --accent:#f08a68; --good:#6fd0a6; --today:#6fd0a6;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:14px;
+  padding-block:20px 32px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+header{display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px; margin-bottom:16px}
+h1{font-size:22px; font-weight:700; margin:0 0 4px; text-wrap:balance}
+.sub{color:var(--muted); font-size:13px; margin:0}
+.period{display:flex; flex-direction:column; gap:6px; align-items:flex-start}
+.pager{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.pager button, .pager select{
+  font:inherit; color:var(--fg); background:var(--cell); border:1px solid var(--line);
+  padding:6px 10px; border-radius:4px; cursor:pointer; min-height:34px;
+}
+.pager button:hover, .pager select:hover{border-color:var(--accent)}
+.pager button:focus-visible, .pager select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.range{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums}
+.layout{display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:24px; align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.scroller{overflow-x:auto; border:1px solid var(--line); background:var(--cell)}
+table{border-collapse:collapse; font-variant-numeric:tabular-nums; width:100%}
+th,td{border:1px solid var(--line); text-align:center; height:30px; padding:0; font-weight:400}
+thead th{height:30px; white-space:nowrap; padding:0 6px; background:var(--cell)}
+thead .band-wk{background:var(--wk-head); font-weight:700}
+thead .band-hd{background:var(--hd-head); font-weight:700}
+thead tr.mult th{padding:0}
+thead tr.mult th.m-wk{background:var(--wk)}
+thead tr.mult th.m-hd{background:var(--hd)}
+thead tr.mult th.date{background:var(--bg); font-weight:500; padding:0 8px}
+.date{position:sticky; left:0; z-index:1; background:var(--bg); min-width:290px; text-align:left; padding:0 8px; white-space:nowrap}
+thead .date{z-index:2}
+.date{display:table-cell}
+.date input[type="date"]{
+  font:inherit; font-variant-numeric:tabular-nums; color:var(--fg); background:transparent;
+  border:0; border-bottom:1px dashed var(--line); padding:2px 0; width:140px; height:26px; border-radius:0; text-align:left;
+}
+.date input[type="date"]:hover{border-bottom-color:var(--accent)}
+.date input[type="date"]:focus-visible{outline:2px solid var(--accent); outline-offset:1px; border-bottom-color:transparent}
+.ibtn{all:unset; cursor:pointer; box-sizing:border-box; width:22px; height:22px; line-height:20px; text-align:center; font-size:14px; color:var(--muted); border:1px solid var(--line); border-radius:3px; margin-left:4px; flex:none}
+.ibtn:hover{color:var(--accent); border-color:var(--accent)}
+.ibtn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.dcell{display:flex; align-items:center}
+.tools{display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0}
+.tools button{font:inherit; font-size:13px; color:var(--fg); background:var(--cell); border:1px solid var(--line); padding:6px 12px; border-radius:4px; cursor:pointer; min-height:34px}
+.tools button:hover{border-color:var(--accent); color:var(--accent)}
+.tools button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.backup{margin:14px 0 0; border:1px solid var(--line); border-radius:4px; background:var(--cell)}
+.backup summary{cursor:pointer; padding:9px 12px; font-size:13px; color:var(--fg)}
+.backup summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.backup .inner{padding:4px 12px 12px; display:flex; flex-direction:column; gap:8px}
+.backup p{margin:0; font-size:12px; color:var(--muted); line-height:1.6}
+.backup textarea{width:100%; min-height:96px; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:8px; resize:vertical}
+.backup textarea:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.backup .row{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.backup button{font:inherit; font-size:13px; color:var(--fg); background:var(--cell); border:1px solid var(--line); padding:6px 12px; border-radius:4px; cursor:pointer; min-height:34px}
+.backup button:hover{border-color:var(--accent); color:var(--accent)}
+.backup button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+#backupMsg{font-size:12px; color:var(--muted)}
+.dbtn{all:unset; cursor:pointer; font-size:11px; color:var(--muted); padding:2px 6px; margin-left:6px; border:1px solid var(--line); border-radius:3px; white-space:nowrap}
+.dbtn:hover{color:var(--accent); border-color:var(--accent)}
+.dbtn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+tr.today .date{box-shadow:inset 3px 0 0 var(--today)}
+td{min-width:68px}
+td.on-wk{background:var(--wk)}
+td.on-hd{background:var(--hd)}
+td.off{background:var(--cell)}
+td input, th input{
+  width:100%; height:29px; border:0; background:transparent; color:var(--fg); text-align:center;
+  font:inherit; font-variant-numeric:tabular-nums; -moz-appearance:textfield; appearance:textfield; padding:0 4px;
+}
+td input::-webkit-outer-spin-button, td input::-webkit-inner-spin-button,
+th input::-webkit-outer-spin-button, th input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+td input:focus, th input:focus{outline:2px solid var(--accent); outline-offset:-2px; background:var(--cell)}
+tfoot td, tfoot th{font-weight:700; background:var(--bg)}
+tfoot .date{font-weight:700}
+tfoot tr.conv td, tfoot tr.conv th{font-weight:500}
+.legend{display:flex; flex-wrap:wrap; gap:6px 18px; margin:10px 0 0; color:var(--muted); font-size:12px}
+.legend span::before{content:""; display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:-2px; border:1px solid var(--line)}
+.legend .l-wk::before{background:var(--wk)}
+.legend .l-hd::before{background:var(--hd)}
+.legend .l-none::before{display:none}
+aside{display:flex; flex-direction:column; gap:14px}
+.side{width:100%; table-layout:fixed}
+.side th{background:var(--cell); font-weight:500; font-size:13px; height:32px; padding:0 4px}
+.side td{height:34px; background:var(--cell)}
+.side td.calc{font-weight:700}
+.side input{height:33px}
+.side .gap{border:0; height:10px; background:transparent}
+.diff{font-size:13px; color:var(--muted); margin:0}
+.diff b{font-variant-numeric:tabular-nums; font-size:15px}
+.diff .neg{color:var(--accent)}
+.diff .pos{color:var(--good)}
+.note{font-size:12px; color:var(--muted); margin:0; line-height:1.6}
+</style>
+
+<header>
+  <div>
+    <h1>加班時數表</h1>
+    <p class="sub">輸入每天的加班時數，系統會自動分配到各時段、乘上倍率並加總。</p>
+  </div>
+  <div class="period">
+    <div class="pager" role="group" aria-label="選擇期間">
+      <button type="button" id="prev" aria-label="上一個月">◀</button>
+      <select id="year" aria-label="年份"></select>
+      <select id="month" aria-label="月份"></select>
+      <button type="button" id="next" aria-label="下一個月">▶</button>
+    </div>
+    <span class="range" id="range"></span>
+  </div>
+</header>
+
+<div class="layout">
+  <section>
+    <div class="scroller">
+      <table id="ledger" aria-label="每日加班時數">
+        <thead>
+          <tr>
+            <th class="date"></th>
+            <th class="band-wk" colspan="4">平日加班</th>
+            <th class="band-hd" colspan="5">假日加班</th>
+          </tr>
+          <tr>
+            <th class="date">日期</th>
+            <th>當日時數</th><th>0 - 2 小時</th><th>2 - 4 小時</th><th>4 小時 up</th>
+            <th>當日時數</th><th>1 - 8 小時</th><th>8 - 10 小時</th><th>10 - 12 小時</th><th>12 小時 up</th>
+          </tr>
+          <tr class="mult">
+            <th class="date">倍率</th>
+            <th class="m-wk"></th>
+            <th class="m-wk"><input id="m0" type="number" step="any" inputmode="decimal" aria-label="平日 0-2 小時倍率"></th>
+            <th class="m-wk"><input id="m1" type="number" step="any" inputmode="decimal" aria-label="平日 2-4 小時倍率"></th>
+            <th class="m-wk"><input id="m2" type="number" step="any" inputmode="decimal" aria-label="平日 4 小時以上倍率"></th>
+            <th class="m-hd"></th>
+            <th class="m-hd" id="hm0"></th>
+            <th class="m-hd" id="hm1"></th>
+            <th class="m-hd" id="hm2"></th>
+            <th class="m-hd" id="hm3"></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+        <tfoot>
+          <tr id="totals"></tr>
+          <tr id="converted" class="conv"></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="tools">
+      <button type="button" id="addRow">＋ 新增一列</button>
+      <button type="button" id="sortRows">依日期排序</button>
+      <button type="button" id="resetRows">還原預設日期</button>
+    </div>
+    <details class="backup">
+      <summary>備份與還原（換電腦時使用）</summary>
+      <div class="inner">
+        <p>資料只存在這個瀏覽器。換電腦前，按「產生備份」並複製整段文字，存到記事本或傳給自己；到新電腦打開這個頁面，把文字貼進下面的框，按「匯入備份」。匯入會取代這個瀏覽器目前的全部資料。</p>
+        <textarea id="backup" spellcheck="false" aria-label="備份文字" placeholder="按「產生備份」會顯示備份文字；要還原時，貼上備份文字後按「匯入備份」"></textarea>
+        <div class="row">
+          <button type="button" id="exportBtn">產生備份</button>
+          <button type="button" id="importBtn">匯入備份</button>
+          <span id="backupMsg" role="status"></span>
+        </div>
+      </div>
+    </details>
+    <p class="legend"><span class="l-wk">平日</span><span class="l-hd">假日</span><span class="l-none">日期可以直接修改，修改後平日 / 假日會依新日期重新判斷（週五、週六為假日）。點「週X」可手動切換，＋ 在下方新增一天，× 刪除該列。平日只算平日欄位，假日只算假日欄位。</span></p>
+  </section>
+
+  <aside>
+    <table class="side" aria-label="當月統計">
+      <thead><tr><th>當月時數</th><th>目前累積</th><th>應該累積</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="calc" id="monthTotal">0</td>
+          <td><input id="cum" type="number" step="any" inputmode="decimal" aria-label="目前累積（1 月到上期）"></td>
+          <td class="calc" id="shouldTotal">0</td>
+        </tr>
+        <tr><td class="gap" colspan="3"></td></tr>
+        <tr><th id="ph0">加班費 ×1.33</th><th id="ph1">加班費 ×1.66</th><th id="ph2">加班費 ×1.8</th></tr>
+        <tr>
+          <td class="calc" id="p0">0</td>
+          <td class="calc" id="p1">0</td>
+          <td class="calc" id="p2">0</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="diff" id="diff"></p>
+    <p class="diff" id="payinfo"></p>
+    <p class="note" id="note"></p>
+  </aside>
+</div>
+
+<script>
+(function(){
+  var KEY = 'overtime-sheet-v3';
+  var DOW = ['日','一','二','三','四','五','六'];
+
+  var state = {
+    period: {y:2026, m:12},
+    hours: {'2026-11-26':4.5, '2026-11-27':11.5, '2026-11-29':1, '2026-11-30':2.5},
+    types: {'2026-12-24':'h'},
+    mult: [1.33, 1.66, 1.8],
+    cum: {'2026-12':242},
+    rowdate: {},
+    rows: {}
+  };
+  try{
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if(saved && saved.hours && saved.mult && saved.mult.length === 3){
+      state = saved;
+      if(!state.cum) state.cum = {};
+      if(!state.rowdate) state.rowdate = {};
+      if(!state.rows) state.rows = {};
+    } else {
+      var old = JSON.parse(localStorage.getItem('overtime-sheet-v2') || 'null');
+      if(old && old.hours){
+        state.hours = old.hours;
+        state.types = old.types || {};
+        if(old.cum) state.cum = old.cum;
+      }
+    }
+  }catch(e){}
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+  function iso(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function slash(d){ return d.getFullYear() + '/' + pad(d.getMonth()+1) + '/' + pad(d.getDate()); }
+  function parse(s){ var p = s.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function fmt(n){ return (Math.round(n*100)/100).toString(); }
+  function show(n){ return n ? fmt(n) : ''; }
+  function pkey(y, m){ return y + '-' + pad(m); }
+
+  // A period is named by the month it ends in: month m runs from the 26th of the previous month to the 25th of month m.
+  function periodStart(y, m){ return new Date(y, m-2, 26); }
+  function periodEnd(y, m){ return new Date(y, m-1, 25); }
+
+  function typeOf(key, d){
+    if(state.types[key]) return state.types[key];
+    var w = d.getDay();
+    return (w === 5 || w === 6) ? 'h' : 'w';
+  }
+  function splitWeekday(h){ return [Math.min(h,2), Math.min(Math.max(h-2,0),2), Math.max(h-4,0)]; }
+  function splitHoliday(h){ return [Math.min(h,8), Math.min(Math.max(h-8,0),2), Math.min(Math.max(h-10,0),2), Math.max(h-12,0)]; }
+
+  var rowsEl = document.getElementById('rows');
+  var totalsEl = document.getElementById('totals');
+  var convEl = document.getElementById('converted');
+  var todayKey = iso(new Date());
+  var days = [];
+
+  // Each period owns a list of rows. A row keeps its id (and its hours) when its date is edited, and rows can be added or removed.
+  function newId(){ return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function getRows(y, m){
+    var pk = pkey(y, m);
+    if(!state.rows[pk]){
+      var arr = [], d = periodStart(y, m), e = periodEnd(y, m), i = 0;
+      while(d <= e){
+        var def = iso(d);
+        arr.push({id:def, date:state.rowdate[pk + '|' + i] || def});
+        d = new Date(d.getFullYear(), d.getMonth(), d.getDate()+1);
+        i++;
+      }
+      state.rows[pk] = arr;
+    }
+    return state.rows[pk];
+  }
+  function dayAfter(key){ var d = parse(key); return iso(new Date(d.getFullYear(), d.getMonth(), d.getDate()+1)); }
+  function insertAfter(i){
+    var rows = getRows(state.period.y, state.period.m);
+    var date = rows.length ? dayAfter(rows[Math.min(i, rows.length-1)].date) : iso(periodStart(state.period.y, state.period.m));
+    rows.splice(i + 1, 0, {id:newId(), date:date});
+    save(); build(); recalc();
+  }
+  function removeAt(i){
+    var rows = getRows(state.period.y, state.period.m);
+    var r = rows[i]; if(!r) return;
+    delete state.hours[r.id]; delete state.types[r.id];
+    rows.splice(i, 1);
+    save(); build(); recalc();
+  }
+
+  function build(){
+    days = [];
+    rowsEl.innerHTML = '';
+    var y = state.period.y, m = state.period.m;
+    var rows = getRows(y, m);
+    rows.forEach(function(row, idx){
+      var key = row.id, shown = row.date, d = parse(shown);  // data stays with the row; the date is a label that can be edited
+      var t = typeOf(key, d);
+      var tr = document.createElement('tr');
+      if(shown === todayKey) tr.className = 'today';
+
+      var th = document.createElement('th');
+      th.className = 'date'; th.scope = 'row';
+      var wrap = document.createElement('div'); wrap.className = 'dcell';
+      var di = document.createElement('input');
+      di.type = 'date'; di.value = shown; di.setAttribute('aria-label', '修改日期');
+      di.addEventListener('change', function(){
+        var nv = di.value;
+        if(!nv){ di.value = shown; return; }
+        if(nv === shown) return;
+        delete state.types[key];
+        row.date = nv;
+        save(); build(); recalc();
+      });
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'dbtn';
+      b.title = '目前是' + (t === 'w' ? '平日' : '假日') + '，點一下切換';
+      b.textContent = '週' + DOW[d.getDay()] + (t === 'w' ? ' 平日' : ' 假日');
+      b.addEventListener('click', function(){
+        state.types[key] = t === 'w' ? 'h' : 'w';
+        save(); build(); recalc();
+      });
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'ibtn'; add.textContent = '＋'; add.title = '在這一列下方新增一天';
+      add.setAttribute('aria-label', shown + ' 下方新增一列');
+      add.addEventListener('click', function(){ insertAfter(idx); });
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'ibtn'; del.textContent = '×'; del.title = '刪除這一列（該列時數一併刪除）';
+      del.setAttribute('aria-label', '刪除 ' + shown + ' 這一列');
+      del.addEventListener('click', function(){ removeAt(idx); });
+      wrap.appendChild(di); wrap.appendChild(b); wrap.appendChild(add); wrap.appendChild(del);
+      th.appendChild(wrap); tr.appendChild(th);
+
+      var cells = [];
+      for(var c=0;c<9;c++){
+        var td = document.createElement('td');
+        var isWk = c < 4;
+        var active = (isWk && t === 'w') || (!isWk && t === 'h');
+        td.className = active ? (isWk ? 'on-wk' : 'on-hd') : 'off';
+        if(active && (c === 0 || c === 4)){
+          var inp = document.createElement('input');
+          inp.type = 'number'; inp.min = '0'; inp.step = '0.5'; inp.inputMode = 'decimal';
+          inp.setAttribute('aria-label', shown + (isWk ? ' 平日' : ' 假日') + '當日時數');
+          if(state.hours[key]) inp.value = state.hours[key];
+          inp.addEventListener('input', function(){
+            var v = parseFloat(this.value);
+            if(isFinite(v) && v > 0) state.hours[key] = v; else delete state.hours[key];
+            save(); recalc();
+          });
+          td.appendChild(inp);
+        }
+        cells.push(td); tr.appendChild(td);
+      }
+      rowsEl.appendChild(tr);
+      days.push({key:key, type:t, cells:cells});
+    });
+    var rng = document.getElementById('range');
+    if(rows.length){
+      var ds = rows.map(function(r){ return r.date; }).sort();
+      rng.textContent = ds[0].replace(/-/g,'/') + ' – ' + ds[ds.length-1].replace(/-/g,'/') + '（共 ' + rows.length + ' 天）';
+    } else rng.textContent = '這一期沒有任何日期，按「新增一列」加入。';
+  }
+
+  function monthTotal(y, m){
+    var sum = 0;
+    getRows(y, m).forEach(function(r){ sum += state.hours[r.id] || 0; });
+    return sum;
+  }
+  // 目前累積 = hours accumulated before this period within the year. Typed value wins; otherwise carry over from the previous period. The January period starts at 0.
+  function effectiveCum(y, m){
+    var v = state.cum[pkey(y, m)];
+    if(typeof v === 'number' && isFinite(v)) return v;
+    if(m === 1) return 0;
+    return effectiveCum(y, m-1) + monthTotal(y, m-1);
+  }
+
+  function recalc(){
+    var y = state.period.y, m = state.period.m;
+    var tot = [0,0,0,0,0,0,0,0,0];
+    days.forEach(function(r){
+      var h = state.hours[r.key] || 0;
+      if(r.type === 'w'){
+        var p = splitWeekday(h);
+        for(var i=0;i<3;i++){ r.cells[i+1].textContent = show(p[i]); tot[i+1] += p[i]; }
+        tot[0] += h;
+      } else {
+        var q = splitHoliday(h);
+        for(var j=0;j<4;j++){ r.cells[j+5].textContent = show(q[j]); tot[j+5] += q[j]; }
+        tot[4] += h;
+      }
+    });
+    totalsEl.innerHTML = '<td class="date">合計</td>' + tot.map(function(n){ return '<td>' + fmt(n) + '</td>'; }).join('');
+
+    var mu = state.mult.map(function(v){ return (typeof v === 'number' && isFinite(v)) ? v : 0; });
+    var cw = [tot[1]*mu[0], tot[2]*mu[1], tot[3]*mu[2]];
+    // Holiday columns follow the same three rates: 1-8 h and 12 h up use the third, 8-10 h the first, 10-12 h the second.
+    var hm = [mu[2], mu[0], mu[1], mu[2]];
+    for(var z=0;z<4;z++){ document.getElementById('hm' + z).textContent = fmt(hm[z]); }
+    var ch = [tot[5]*hm[0], tot[6]*hm[1], tot[7]*hm[2], tot[8]*hm[3]];
+    var sw = cw[0] + cw[1] + cw[2];
+    var sh = ch[0] + ch[1] + ch[2] + ch[3];
+    var cells = [sw, cw[0], cw[1], cw[2], sh, ch[0], ch[1], ch[2], ch[3]];
+    convEl.innerHTML = '<td class="date">換算時數</td>' + cells.map(function(n){ return '<td>' + fmt(n) + '</td>'; }).join('');
+
+    var month = tot[0] + tot[4];
+    var cum = effectiveCum(y, m);
+    var counted = tot[1] + tot[2] + tot[5] + tot[6] + tot[7];
+    var skipped = tot[3] + tot[8];
+    var bucket = [tot[1] + tot[6], tot[2] + tot[7], tot[3] + tot[5] + tot[8]];
+    document.getElementById('monthTotal').textContent = fmt(month);
+    document.getElementById('cum').placeholder = fmt(cum);
+    document.getElementById('shouldTotal').textContent = fmt(cum + counted);
+    for(var k=0;k<3;k++){
+      document.getElementById('ph' + k).textContent = '加班費 ×' + fmt(mu[k]);
+      document.getElementById('p' + k).textContent = fmt(bucket[k]);
+    }
+    var sumB = bucket[0] + bucket[1] + bucket[2];
+    var conv = bucket[0]*mu[0] + bucket[1]*mu[1] + bucket[2]*mu[2];
+    document.getElementById('diff').innerHTML = '應該累積 = 目前累積 ' + fmt(cum) + ' + 計入累積 <b>' + fmt(counted) + '</b> 小時' +
+      (skipped ? '（平日 4 小時以上、假日 12 小時以上共 ' + fmt(skipped) + ' 小時不計入）' : '');
+    document.getElementById('payinfo').innerHTML = '加班費時數合計 <b>' + fmt(sumB) + '</b> 小時，換算 <b>' + fmt(conv) + '</b> 小時' +
+      (Math.abs(sumB - month) > 0.001 ? '（與當月時數不符）' : '，與當月時數相符');
+  }
+
+  function syncSide(){
+    var cv = state.cum[pkey(state.period.y, state.period.m)];
+    document.getElementById('cum').value = (typeof cv === 'number') ? cv : '';
+    document.getElementById('note').textContent =
+      '目前累積是這一期之前（1 月到上一期）累積的時數，不含當月。留空時會用上一期的累積加上上一期時數自動帶入（灰色數字），每年 1 月期從 0 開始。' +
+      '應該累積 = 目前累積 + 平日 0-4 小時 + 假日 1-12 小時。加班費時數依倍率分組：×1.33 = 平日 0-2 + 假日 8-10，×1.66 = 平日 2-4 + 假日 10-12，×1.8 = 平日 4 以上 + 假日 1-8 + 假日 12 以上。';
+  }
+
+  // Period pickers
+  var yearEl = document.getElementById('year');
+  var monthEl = document.getElementById('month');
+  for(var yy=2024; yy<=2032; yy++){
+    var o = document.createElement('option'); o.value = yy; o.textContent = yy + ' 年'; yearEl.appendChild(o);
+  }
+  for(var mm=1; mm<=12; mm++){
+    var o2 = document.createElement('option'); o2.value = mm; o2.textContent = mm + ' 月'; monthEl.appendChild(o2);
+  }
+  function setPeriod(y, m){
+    while(m < 1){ m += 12; y -= 1; }
+    while(m > 12){ m -= 12; y += 1; }
+    if(y < 2024 || y > 2032) return;
+    state.period = {y:y, m:m};
+    yearEl.value = y; monthEl.value = m;
+    save(); build(); syncSide(); recalc();
+  }
+  yearEl.value = state.period.y; monthEl.value = state.period.m;
+  yearEl.addEventListener('change', function(){ setPeriod(+yearEl.value, +monthEl.value); });
+  monthEl.addEventListener('change', function(){ setPeriod(+yearEl.value, +monthEl.value); });
+  document.getElementById('prev').addEventListener('click', function(){ setPeriod(state.period.y, state.period.m - 1); });
+  document.getElementById('next').addEventListener('click', function(){ setPeriod(state.period.y, state.period.m + 1); });
+
+  // Multipliers (weekday columns; holiday columns follow them)
+  for(var i=0;i<3;i++){
+    (function(idx){
+      var el = document.getElementById('m' + idx);
+      el.value = state.mult[idx];
+      el.addEventListener('input', function(){
+        var v = parseFloat(el.value);
+        state.mult[idx] = isFinite(v) ? v : 0;
+        save(); recalc();
+      });
+    })(i);
+  }
+
+  document.getElementById('cum').addEventListener('input', function(){
+    var v = parseFloat(this.value), k = pkey(state.period.y, state.period.m);
+    if(isFinite(v)) state.cum[k] = v; else delete state.cum[k];
+    save(); recalc();
+  });
+
+  document.getElementById('addRow').addEventListener('click', function(){
+    insertAfter(getRows(state.period.y, state.period.m).length - 1);
+  });
+  document.getElementById('sortRows').addEventListener('click', function(){
+    getRows(state.period.y, state.period.m).sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    save(); build(); recalc();
+  });
+  var resetBtn = document.getElementById('resetRows'), resetTimer = null;
+  resetBtn.addEventListener('click', function(){
+    if(!resetTimer){
+      resetBtn.textContent = '再按一次確認（新增的列會刪除）';
+      resetTimer = setTimeout(function(){ resetBtn.textContent = '還原預設日期'; resetTimer = null; }, 4000);
+      return;
+    }
+    clearTimeout(resetTimer); resetTimer = null; resetBtn.textContent = '還原預設日期';
+    var pk = pkey(state.period.y, state.period.m);
+    (state.rows[pk] || []).forEach(function(r){ if(r.id.charAt(0) === 'n'){ delete state.hours[r.id]; delete state.types[r.id]; } });
+    delete state.rows[pk];
+    var prefix = pk + '|';
+    Object.keys(state.rowdate).forEach(function(k){ if(k.indexOf(prefix) === 0) delete state.rowdate[k]; });
+    save(); build(); recalc();
+  });
+
+  // Backup and restore (a downloaded file is blocked in the viewer, so the backup is text the person copies and pastes)
+  var bk = document.getElementById('backup'), bmsg = document.getElementById('backupMsg');
+  var importBtn = document.getElementById('importBtn'), importTimer = null;
+  document.getElementById('exportBtn').addEventListener('click', function(){
+    bk.value = JSON.stringify(state);
+    bk.focus(); bk.select();
+    try{
+      navigator.clipboard.writeText(bk.value).then(function(){ bmsg.textContent = '已複製，可以貼到記事本保存。'; },
+        function(){ bmsg.textContent = '已選取全部文字，請按 Ctrl+C（Mac 按 Cmd+C）複製。'; });
+    }catch(e){ bmsg.textContent = '已選取全部文字，請按 Ctrl+C（Mac 按 Cmd+C）複製。'; }
+  });
+  importBtn.addEventListener('click', function(){
+    var obj = null;
+    try{ obj = JSON.parse(bk.value.trim()); }catch(e){}
+    if(!obj || typeof obj !== 'object' || !obj.hours || !obj.mult || obj.mult.length !== 3){
+      bmsg.textContent = '這不是有效的備份文字，請確認整段文字都有貼上。';
+      return;
+    }
+    if(!importTimer){
+      importBtn.textContent = '再按一次確認取代全部資料';
+      importTimer = setTimeout(function(){ importBtn.textContent = '匯入備份'; importTimer = null; }, 4000);
+      return;
+    }
+    clearTimeout(importTimer); importTimer = null; importBtn.textContent = '匯入備份';
+    obj.types = obj.types || {}; obj.cum = obj.cum || {}; obj.rowdate = obj.rowdate || {}; obj.rows = obj.rows || {};
+    obj.period = obj.period || {y:2026, m:12};
+    state = obj; save();
+    yearEl.value = state.period.y; monthEl.value = state.period.m;
+    for(var j=0;j<3;j++){ document.getElementById('m' + j).value = state.mult[j]; }
+    build(); syncSide(); recalc();
+    bmsg.textContent = '已匯入備份。';
+  });
+
+  build(); syncSide(); recalc();
+})();
+</script>
+
+</body></html>
