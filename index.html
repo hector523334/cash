@@ -66,6 +66,24 @@
         .grid { display: grid; gap: 14px; margin-bottom: 14px; }
         .grid-overview { grid-template-columns: 1.6fr 1fr 1fr 1fr; }
         .grid-3 { grid-template-columns: repeat(3, 1fr); }
+        .grid-4 { grid-template-columns: repeat(4, 1fr); }
+        @media (max-width: 1100px) { .grid-4 { grid-template-columns: 1fr 1fr; } }
+        .kind-legend { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+        .kind-row { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 8px; font-size: 12px; }
+        .kind-row .dot { width: 8px; height: 8px; }
+        .kind-row .k-pct { font-family: var(--mono); color: var(--text-dim); min-width: 44px; text-align: right; }
+        .kind-row .k-amt { font-family: var(--mono); color: var(--text); min-width: 96px; text-align: right; }
+        .kind-chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 22px; border-bottom: 1px solid var(--border-soft); }
+        .kchip { font-family: var(--sans); font-size: 12px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px; padding: 6px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all .15s; }
+        .kchip:hover { color: var(--text); border-color: #2f3650; }
+        .kchip.active { color: #fff; background: var(--surface-3); border-color: var(--k, var(--accent-strong)); box-shadow: 0 0 0 1px var(--k, var(--accent-strong)) inset; }
+        .kchip .dot { width: 7px; height: 7px; background: var(--k, var(--text-faint)); }
+        .kchip b { font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--text-faint); }
+        .kchip.active b { color: var(--text-dim); }
+        .tag.stk { background: rgba(251,191,36,.14) !important; color: var(--amber) !important; }
+        .kind-select { font-family: var(--sans); font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; height: 28px; padding: 0 8px; outline: none; cursor: pointer; }
+        .kind-select:focus { border-color: var(--accent-strong); }
+        .coin-tools label.kl { font-size: 12px; color: var(--text-dim); display: inline-flex; align-items: center; gap: 8px; }
         .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; position: relative; overflow: hidden; }
         .card-label { font-size: 11px; color: var(--text-dim); letter-spacing: .08em; text-transform: uppercase; font-weight: 500; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
         .card-value { font-family: var(--mono); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
@@ -313,7 +331,7 @@
         @media (max-width: 1100px) { .grid-overview { grid-template-columns: 1fr 1fr 1fr; } .grid-overview .card-hero { grid-column: 1 / -1; } }
         @media (max-width: 720px) {
             body { padding: 20px 16px 40px; }
-            .grid-overview, .grid-3 { grid-template-columns: 1fr; }
+            .grid-overview, .grid-3, .grid-4 { grid-template-columns: 1fr; }
             h1 { font-size: 22px; }
             .card-hero .card-value { font-size: 28px; }
             .actions { width: 100%; } .actions .btn { flex: 1; justify-content: center; }
@@ -384,7 +402,7 @@
 
     <!-- ========== Crypto ========== -->
     <div id="panel-crypto" class="panel">
-        <section class="grid grid-3">
+        <section class="grid grid-4">
             <div class="card">
                 <p class="card-label">加密資產總值</p>
                 <p class="card-value"><span class="currency">NT$</span><span id="grandTotalTwd">0</span></p>
@@ -407,6 +425,11 @@
                         <p id="riskRatio" class="card-sub">風險資產 0%</p>
                     </div>
                 </div>
+            </div>
+            <div class="card">
+                <p class="card-label">資產類型</p>
+                <div class="dist-bar" id="kindBar" style="height:10px"></div>
+                <div class="kind-legend" id="kindLegend"></div>
             </div>
         </section>
 
@@ -581,7 +604,7 @@
                 <label>價格 (USD)<input class="m-input" id="manualPrice" type="number" step="any" placeholder="0"></label>
             </div>
             <div class="manual-row">
-                <label class="toggle"><input type="checkbox" id="manualStable">計入美元穩定幣</label>
+                <label class="kl" style="font-size:12px;color:var(--text-dim);display:inline-flex;align-items:center;gap:8px">類型<select class="kind-select" id="manualKind"><option value="crypto">加密幣</option><option value="stock">股票代幣</option><option value="stable">美元穩定幣</option></select></label>
                 <button class="btn btn-sm" onclick="addManualCoin()">新增</button>
             </div>
             <button class="restore-link" id="restoreLink" onclick="restoreCoins()"></button>
@@ -624,11 +647,25 @@
     ];
 
     let COINS = [];
+    const KINDS = [
+        { key: 'crypto', label: '加密幣', color: 'var(--c-crypto)' },
+        { key: 'stock', label: '股票代幣', color: 'var(--c-stock)' },
+        { key: 'stable', label: '美元穩定幣', color: 'var(--green)' }
+    ];
+    const defaultKind = c => c.kind || (c.isStable ? 'stable' : /tokenized-stock/.test(c.id) ? 'stock' : 'crypto');
+    let coinFilter = 'all', lastKindUsd = { crypto: 0, stock: 0, stable: 0 };
+
     function buildCoins() {
         const ov = settings.coinOverrides || {};
         COINS = [...BASE_COINS, ...(settings.customCoins || [])]
             .filter(c => !(ov[c.id] && ov[c.id].hidden))
-            .map(c => (ov[c.id] && ov[c.id].isStable !== undefined) ? Object.assign({}, c, { isStable: ov[c.id].isStable }) : c);
+            .map(c => {
+                const o = ov[c.id] || {};
+                let kind = o.kind;
+                if (!kind && o.isStable !== undefined) kind = o.isStable ? 'stable' : (defaultKind(c) === 'stable' ? 'crypto' : defaultKind(c));
+                kind = kind || defaultKind(c);
+                return Object.assign({}, c, { kind, isStable: kind === 'stable' });
+            });
         COINS.forEach(c => { if (c.manual) prices[c.id] = c.manualPrice || 0; });
     }
 
@@ -676,6 +713,7 @@
         settings = Object.assign(settings, load(KEY_SETTINGS, {}));
         document.getElementById('finnhubKey').value = settings.finnhubKey || '';
         settings.customCoins = settings.customCoins || [];
+        coinFilter = settings.coinFilter || 'all';
         settings.coinOverrides = settings.coinOverrides || {};
         EXCHANGES = Array.isArray(settings.exchanges) && settings.exchanges.length ? settings.exchanges : [...DEFAULT_EXCHANGES];
         BANKS = Array.isArray(settings.banks) && settings.banks.length ? settings.banks : [...DEFAULT_BANKS];
@@ -722,7 +760,7 @@
         COINS.forEach(coin => {
             const th = document.createElement('th');
             th.dataset.col = coin.id;
-            th.innerHTML = coin.symbol + (coin.isStable ? '<span class="tag">USD</span>' : '');
+            th.innerHTML = coin.symbol + (coin.isStable ? '<span class="tag">USD</span>' : coin.kind === 'stock' ? '<span class="tag stk">股</span>' : '');
             header.appendChild(th);
         });
     }
@@ -776,6 +814,9 @@
             grandTotalUsd += values[coin.id];
             if (coin.isStable) stableTotalUsd += values[coin.id];
         });
+        lastKindUsd = { crypto: 0, stock: 0, stable: 0 };
+        COINS.forEach(coin => { lastKindUsd[coin.kind] += values[coin.id]; });
+        renderKindCard(twdRate);
 
         const rowSpecs = [
             { label: '現價 (USD)', cls: 'f-price', data: cid => `<span class="price-editable" title="點擊可手動修改價格" onclick="manualSetPrice('${cid}')">${fmt(prices[cid] || 0, 2, 4)}</span>` },
@@ -908,7 +949,7 @@
         return `<div class="coin-row${open ? ' open' : ''}${held ? '' : ' dim'}" id="crow-${c.id}">
             <div class="coin-main" onclick="toggleCoin('${c.id}')">
                 <div class="coin-id"><span class="coin-icon" style="--c:${coinColor(c.id)}">${coinInner(c)}</span>
-                    <div style="min-width:0"><div class="coin-sym">${c.symbol}${c.isStable ? '<span class="tag">USD</span>' : ''}</div><div class="coin-sub" id="cq-${c.id}"></div></div></div>
+                    <div style="min-width:0"><div class="coin-sym">${c.symbol}${c.isStable ? '<span class="tag">USD</span>' : c.kind === 'stock' ? '<span class="tag stk">股票</span>' : ''}</div><div class="coin-sub" id="cq-${c.id}"></div></div></div>
                 <div class="coin-price"><span class="price-editable" id="cp-${c.id}" title="點擊可手動修改價格" onclick="event.stopPropagation(); manualSetPrice('${c.id}')"></span></div>
                 <div class="coin-dist"><div class="dist-bar" id="cdb-${c.id}"></div><div class="dist-legend" id="cdl-${c.id}"></div></div>
                 <div class="coin-val"><div class="v-twd" id="ct-${c.id}"></div><div class="v-usd" id="cu-${c.id}"></div></div>
@@ -917,7 +958,7 @@
             </div>
             <div class="coin-edit">${fields}
                 <div class="coin-tools">
-                    <label class="toggle"><input type="checkbox"${c.isStable ? ' checked' : ''} onchange="setCoinStable('${c.id}', this.checked)">計入美元穩定幣</label>
+                    <label class="kl">類型<select class="kind-select" onchange="setCoinKind('${c.id}', this.value)">${KINDS.map(k => `<option value="${k.key}"${c.kind === k.key ? ' selected' : ''}>${k.label}</option>`).join('')}</select></label>
                     ${c.manual ? '<span class="hint">手動價格資產 · 點價格可修改</span>' : ''}
                     <button class="link-danger" onclick="removeCoin('${c.id}')">移除此幣種</button>
                 </div>
@@ -925,14 +966,43 @@
         </div>`;
     }
 
+
+    /* ---------- 加密貨幣 / 股票代幣 / 穩定幣 區分 ---------- */
+    function renderKindCard(rate) {
+        const bar = document.getElementById('kindBar'), lg = document.getElementById('kindLegend');
+        if (!bar) return;
+        const total = KINDS.reduce((a, k) => a + lastKindUsd[k.key], 0);
+        bar.innerHTML = total > 0 ? KINDS.filter(k => lastKindUsd[k.key] > 0).map(k => `<div style="width:${lastKindUsd[k.key] / total * 100}%;background:${k.color}" title="${k.label}"></div>`).join('') : '';
+        lg.innerHTML = KINDS.map(k => {
+            const v = lastKindUsd[k.key], pct = total > 0 ? v / total * 100 : 0;
+            return `<div class="kind-row"><i class="dot" style="background:${k.color}"></i><span>${k.label}</span><span class="k-pct">${pct.toFixed(1)}%</span><span class="k-amt">NT$ ${fmt(v * rate, 0, 0)}</span></div>`;
+        }).join('');
+    }
+
+    function setCoinFilter(k) {
+        coinFilter = k;
+        settings.coinFilter = k;
+        renderCoinView();
+    }
+
+    function kindChipsHtml() {
+        const rate = usdRate();
+        const cnt = k => COINS.filter(c => c.kind === k && colTotals[c.id] > 0).length;
+        const all = KINDS.reduce((a, k) => a + lastKindUsd[k.key], 0);
+        const chip = (key, label, color, v, n) => `<button class="kchip${coinFilter === key ? ' active' : ''}" style="--k:${color}" onclick="setCoinFilter('${key}')"><i class="dot"></i>${label}<b>${n} · NT$ ${fmt(v * rate, 0, 0)}</b></button>`;
+        return `<div class="kind-chips">${chip('all', '全部', 'var(--accent-strong)', all, COINS.filter(c => colTotals[c.id] > 0).length)}${KINDS.map(k => chip(k.key, k.label, k.color, lastKindUsd[k.key], cnt(k.key))).join('')}</div>`;
+    }
+
     function renderCoinView() {
         const el = document.getElementById('cv-coin');
         // 有持倉的排前面；剛新增或正在編輯（展開中）的未持有幣種也留在主清單
-        const held = COINS.filter(c => colTotals[c.id] > 0).sort((a, b) => (lastValues[b.id] || 0) - (lastValues[a.id] || 0))
-            .concat(COINS.filter(c => !(colTotals[c.id] > 0) && expanded.has(c.id)));
-        const unheld = COINS.filter(c => !(colTotals[c.id] > 0) && !expanded.has(c.id));
-        let html = `<div class="coin-list-head"><span>幣種</span><span>現價 USD</span><span>交易所分布</span><span>價值</span><span>占比</span><span></span></div>`;
-        html += held.length ? held.map(coinRowHtml).join('') : '<div class="coin-empty">還沒有持倉，展開下方「未持有的幣種」開始輸入</div>';
+        if (coinFilter !== 'all' && !KINDS.some(k => k.key === coinFilter)) coinFilter = 'all';
+        const vis = c => coinFilter === 'all' || c.kind === coinFilter;
+        const held = COINS.filter(c => vis(c) && colTotals[c.id] > 0).sort((a, b) => (lastValues[b.id] || 0) - (lastValues[a.id] || 0))
+            .concat(COINS.filter(c => vis(c) && !(colTotals[c.id] > 0) && expanded.has(c.id)));
+        const unheld = COINS.filter(c => vis(c) && !(colTotals[c.id] > 0) && !expanded.has(c.id));
+        let html = kindChipsHtml() + `<div class="coin-list-head"><span>幣種</span><span>現價 USD</span><span>交易所分布</span><span>價值</span><span>占比</span><span></span></div>`;
+        html += held.length ? held.map(coinRowHtml).join('') : '<div class="coin-empty">這個類型還沒有持倉，展開下方「未持有的幣種」開始輸入</div>';
         html += `<div class="list-foot">${unheld.length ? `<button class="unheld-toggle${showUnheld ? ' open' : ''}" onclick="toggleUnheld()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 6 15 12 9 18"/></svg>未持有的幣種（${unheld.length}）</button>` : '<span></span>'}<button class="add-btn" onclick="openAddCoin()">＋ 新增幣種</button></div>`;
         if (unheld.length && showUnheld) html += unheld.map(coinRowHtml).join('');
         el.innerHTML = html;
@@ -1029,7 +1099,8 @@
         const r = searchResults[i];
         if (!r) return;
         const sym = String(r.symbol).toUpperCase();
-        addCoinDef({ id: r.id, symbol: sym, name: r.name, thumb: r.large || r.thumb || '', isStable: STABLE_SYMS.includes(sym) });
+        const kind = STABLE_SYMS.includes(sym) ? 'stable' : /tokenized|ondo/i.test(r.id + ' ' + r.name) ? 'stock' : 'crypto';
+        addCoinDef({ id: r.id, symbol: sym, name: r.name, thumb: r.large || r.thumb || '', kind, isStable: kind === 'stable' });
     }
 
     function addManualCoin() {
@@ -1039,10 +1110,11 @@
             id: 'custom-' + sym.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' + Date.now().toString(36),
             symbol: sym, manual: true,
             manualPrice: parseFloat(document.getElementById('manualPrice').value) || 0,
-            isStable: document.getElementById('manualStable').checked
+            kind: document.getElementById('manualKind').value,
+            isStable: document.getElementById('manualKind').value === 'stable'
         });
         document.getElementById('manualSym').value = ''; document.getElementById('manualPrice').value = '';
-        document.getElementById('manualStable').checked = false;
+        document.getElementById('manualKind').value = 'crypto';
     }
 
     function addCoinDef(def) {
@@ -1066,10 +1138,10 @@
         } catch (e) { console.warn('抓取價格失敗', id, e); }
     }
 
-    function setCoinStable(id, val) {
+    function setCoinKind(id, kind) {
         const cc = settings.customCoins.find(c => c.id === id);
-        if (cc) cc.isStable = val;
-        else { settings.coinOverrides[id] = Object.assign(settings.coinOverrides[id] || {}, { isStable: val }); }
+        if (cc) { cc.kind = kind; cc.isStable = kind === 'stable'; }
+        else { settings.coinOverrides[id] = Object.assign(settings.coinOverrides[id] || {}, { kind }); }
         buildCoins();
         renderCryptoHeader();
         calculateAll();
